@@ -966,14 +966,24 @@ by the same anti-clickjacking `pickIsTrustworthy` check as a secret pick):
    it again.
 
 The second capture exists because the first is early: the username is often not
-typed yet, and the card may be dismissed or lost before the account exists. It
-fires only while a field on the page still holds the suggestion, and never for a
-submit of a form that does not (a search box beside the signup). It stays pending
-so a rejected signup can be resubmitted, but only a changed username captures
-again: that also drops the double send when Enter submits the form, and respects
-a dismissed card. Both captures are flagged `generated`.
-A random 20-character password identifies its login, so once it is saved the
-background says nothing, or offers an update if the username has changed.
+typed yet, and the card may be dismissed or lost before the account exists. So
+the first submit captures even if the pick-time card was dismissed.
+
+It fires only while a field on the page still holds the suggestion, and takes the
+username paired with that field (`loginFieldsFor`), not the page's main login
+form. A submit or button click counts only for the form holding the suggestion,
+and Enter only in a password box that holds it. A `type="button"` Cancel inside
+that form, or any button on a page with no forms, cannot be told from a submit
+and still counts.
+
+It stays pending so a rejected signup can be resubmitted, but after the first
+submit only a username the user typed, and changed, captures again. That drops
+the double send when Enter submits the form, respects a card dismissed since, and
+stops a page script raising the card by assigning the username field's value.
+
+Both captures are flagged `generated`. A random 20-character password identifies
+its login, so once it is saved the background says nothing, or offers an update
+if the username has changed.
 
 The corner prompt's own dedupe then decides the rest: on a signup form (no matching
 login) it offers **Save**; on a change-password form (an existing login for the

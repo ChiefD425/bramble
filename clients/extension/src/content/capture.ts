@@ -7,14 +7,16 @@ import {
 	findNewPasswordOnChangeForm,
 	hasInteractiveCaptcha,
 	isRendered,
+	loginFieldsFor,
 	otpInputs,
 } from "./detection";
+import { getPageFields } from "./field-model";
 import { getLastFilledPassword } from "./fill";
 import { onTeardown, safeSendMessage } from "./lifecycle";
 import { isAccountCreationForm } from "./signup-detect";
 
-// Most recent user-typed password across all fields. Values we wrote via
-// `fillForm` are not edits: gated on `e.isTrusted` below. Cleared on submit.
+// Most recent user-typed password across all fields, or the suggestion once taken. Other values
+// we write are not edits: gated on `e.isTrusted` below. Cleared on submit, except for the suggestion.
 let lastUserEditedPassword: string | null = null;
 let lastEditAt = 0;
 // SPA submit fallback window: a password field vanishing within this many ms of
@@ -24,6 +26,21 @@ const SPA_SUBMIT_WINDOW_MS = 1500;
 // The picker's suggested password. It is script-filled, so no trusted `input` ever records it.
 // `sentUsername` is what a submit last sent for it, so the same pair is not offered over and over.
 let generated: { password: string; newLogin: boolean; sentUsername?: string } | null = null;
+
+// What the user really typed into each field. A page can set a username and call requestSubmit(),
+// so only a typed one is worth asking about again.
+const typedValues = new WeakMap<HTMLInputElement, string>();
+
+export function noteUsernameEdit(target: EventTarget | null): void {
+	if (target instanceof HTMLInputElement && target.type !== "password") {
+		typedValues.set(target, target.value);
+	}
+}
+
+/** The form a field or button belongs to; closest() covers a shadow-root field under a light-DOM form. */
+function formOf(el: Element): Element | null {
+	return (el as HTMLInputElement).form ?? closestAcrossShadow(el, "form");
+}
 
 /** Records a suggestion the user took, so the real submit offers it again with the final username. */
 export function noteGeneratedPassword(password: string, newLogin: boolean): void {
@@ -39,6 +56,7 @@ interface Captured {
 	newLogin: boolean;
 	field: HTMLInputElement | null;
 	generated?: boolean;
+	usernameTyped?: boolean;
 }
 
 // A capture armed by a click on a submit control that drives no native `submit`
@@ -73,7 +91,7 @@ function startArmPolling(): void {
 }
 
 /** Builds the capture payload from the current form state; returns null when any capture gate trips. */
-function buildCapture(submitted?: HTMLFormElement): Captured | null {
+function buildCapture(submitted?: Element | null): Captured | null {
 	if (lastUserEditedPassword === null) return null;
 	// Don't fire a save prompt mid-CAPTCHA-challenge.
 	if (hasInteractiveCaptcha()) return null;
@@ -81,21 +99,30 @@ function buildCapture(submitted?: HTMLFormElement): Captured | null {
 	const login = detectLoginFields();
 	if (otpInputs().length > 0 && !login.password) return null;
 
-	const username =
-		login.username?.value ??
-		deepQuery<HTMLInputElement>('input[autocomplete~="username"]')?.value ??
-		"";
 	if (generated && lastUserEditedPassword === generated.password) {
 		const { password, newLogin } = generated;
 		// Only while the page still holds it: otherwise this submit belongs to some other form.
 		const holders = deepQueryAll<HTMLInputElement>("input").filter((el) => el.value === password);
-		// A search box or newsletter form on the same page is not the signup.
-		if (submitted && !holders.some((el) => el.form === submitted)) return null;
+		// A search box, newsletter form or Cancel button outside the signup is not the signup.
+		if (submitted !== undefined && !holders.some((el) => formOf(el) === submitted)) return null;
 		// A visible holder first: a hidden mirror would read as "form gone" while the form is still up.
 		const field = holders.find(isRendered) ?? holders[0];
 		if (!field) return null;
-		return { username, password, newLogin, field, generated: true };
+		// Paired with the suggestion's own field, not the page's main login form (a sign-in beside it).
+		const userField = loginFieldsFor(getPageFields(), field).username;
+		const form = closestAcrossShadow(field, "form");
+		const username =
+			userField?.value ??
+			deepQuery<HTMLInputElement>('input[autocomplete~="username"]', form ?? document)?.value ??
+			"";
+		const usernameTyped = !!userField && typedValues.get(userField) === username;
+		return { username, password, newLogin, field, generated: true, usernameTyped };
 	}
+
+	const username =
+		login.username?.value ??
+		deepQuery<HTMLInputElement>('input[autocomplete~="username"]')?.value ??
+		"";
 
 	const pwFields = deepQueryAll<HTMLInputElement>(
 		'input[type="password"]:not([readonly]):not([disabled])',
@@ -119,14 +146,15 @@ function buildCapture(submitted?: HTMLFormElement): Captured | null {
 	return { username, password: capturePassword, newLogin, field: pwField };
 }
 
-/** Sends a captured credential and clears state so re-submits don't duplicate it. */
+/** Sends a captured credential. A typed password is then cleared; the suggestion stays pending. */
 function send(captured: Captured): void {
 	if (!captured.password) return;
 	disarm();
 	if (captured.generated && generated) {
-		// A suggestion stays pending, since a rejected signup is resubmitted with a corrected
-		// username. Only such a change is worth asking again.
-		if (generated.sentUsername === captured.username) return;
+		// A rejected signup is resubmitted with a corrected username. Only a change the user typed
+		// is worth asking again.
+		const sent = generated.sentUsername;
+		if (sent !== undefined && (sent === captured.username || !captured.usernameTyped)) return;
 		generated.sentUsername = captured.username;
 	} else {
 		lastUserEditedPassword = null;
@@ -149,7 +177,7 @@ function disarm(): void {
 }
 
 /** Emits a capture event from the live form state. */
-function emitCapture(submitted?: HTMLFormElement): void {
+function emitCapture(submitted?: Element | null): void {
 	const captured = buildCapture(submitted);
 	if (!captured) return;
 	send(captured);
@@ -174,33 +202,42 @@ export function onPasswordEnter(key: string, target: EventTarget | null): void {
 	if (key !== "Enter") return;
 	if (!(target instanceof HTMLInputElement)) return;
 	if (target.type !== "password") return;
+	// With a suggestion pending, Enter in some other password box (a sign-in beside it) is not the signup.
+	if (
+		generated &&
+		lastUserEditedPassword === generated.password &&
+		target.value !== generated.password
+	) {
+		return;
+	}
 	// A real submit event may also fire; the duplicate emitCapture is harmless.
 	emitCapture();
 }
 
 /**
- * True for a control that plausibly submits a login form. Deliberately narrow:
+ * The control, if it is one that plausibly submits a login form. Deliberately narrow:
  * real <button>/<input> controls only. Sites put secondary actions right next to
  * the password field as `<span role="button">` (skanetrafiken's "Glömt
  * lösenord?"), and arming on those risks offering to save a password that was
  * never submitted. Password-visibility toggles are checkbox-ish, not submits.
  */
-function isSubmitControl(el: Element): boolean {
+function submitControl(el: Element): Element | null {
 	const ctl = closestAcrossShadow(
 		el,
 		'button, input[type="submit"], input[type="image"], input[type="button"]',
 	);
-	if (!ctl) return false;
-	if (ctl instanceof HTMLButtonElement && ctl.type === "reset") return false;
-	return !closestAcrossShadow(ctl, '[role="checkbox"], [role="switch"]');
+	if (!ctl) return null;
+	if (ctl instanceof HTMLButtonElement && ctl.type === "reset") return null;
+	return closestAcrossShadow(ctl, '[role="checkbox"], [role="switch"]') ? null : ctl;
 }
 
 /** A click on a submit control: snapshot the credential, to be committed once the login lands. */
 export function onSubmitControlClick(target: EventTarget | null): void {
 	if (lastUserEditedPassword === null) return;
 	if (!(target instanceof Element)) return;
-	if (!isSubmitControl(target)) return;
-	const captured = buildCapture();
+	const ctl = submitControl(target);
+	if (!ctl) return;
+	const captured = buildCapture(formOf(ctl));
 	if (!captured?.password || !captured.field) return;
 	armed = { captured, field: captured.field, at: Date.now() };
 	startArmPolling();
@@ -255,7 +292,9 @@ export function installCaptureListeners(doc: Document = document): void {
 		"input",
 		(e) => {
 			if (!e.isTrusted) return;
-			notePasswordEdit(composedTarget(e));
+			const target = composedTarget(e);
+			notePasswordEdit(target);
+			noteUsernameEdit(target);
 		},
 		true,
 	);

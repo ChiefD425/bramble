@@ -636,6 +636,27 @@ describe("content: strong-password suggestion on signup", () => {
 		expect(noteGeneratedPassword).toHaveBeenCalledWith(expect.any(String), true);
 	});
 
+	it("pairs the pick-time username with the suggestion's own form", () => {
+		const pass = document.getElementById("pass") as HTMLInputElement;
+		(document.getElementById("user") as HTMLInputElement).value = "me@example.com";
+		document.body.insertAdjacentHTML(
+			"afterbegin",
+			`<form><input type="email" autocomplete="username" value="signin@example.com" />
+			<input type="password" autocomplete="current-password" /></form>`,
+		);
+		invalidatePageFields();
+		pass.focus();
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins: [] }) });
+
+		onSuggestedCb?.();
+		expect(safeSendMessage).toHaveBeenCalledWith(
+			expect.objectContaining({
+				type: "CORNER_PROMPT_CAPTURE",
+				payload: expect.objectContaining({ username: "me@example.com" }),
+			}),
+		);
+	});
+
 	it("still captures as a new login after the picker suppresses the anchor autocomplete", () => {
 		// Regression: the real picker rewrites the anchor's autocomplete to "off" to
 		// suppress the native dropdown, which erases the new-password token. Classifying

@@ -44,8 +44,9 @@ interface PendingCapture {
 	username: string;
 	password: string;
 	capturedAt: number;
-	// Set by a signup capture: this is a brand-new login, so never fold it into an existing
-	// entry even if one is saved for the site (dedupe matches on hostname alone).
+	// Set by a signup capture: a brand-new login, so never fold it into an existing entry even if
+	// one is saved for the site (dedupe matches on hostname alone). A `generated` one is the
+	// exception: its password already identifies the login it was saved to.
 	newLogin?: boolean;
 	// Set when the password is the picker's suggestion, which is unique enough to identify a login.
 	generated?: boolean;
@@ -80,7 +81,7 @@ async function clearPendingCapture(etld1: string): Promise<void> {
 	await api.storage.session.remove(captureStashKey(etld1));
 }
 
-/** Dedupe outcome for a capture, forcing a fresh save when it's flagged as a new login (signup). */
+/** Dedupe outcome for a capture. A signup forces a fresh save unless its suggestion is already saved. */
 function captureOutcome(capture: PendingCapture): DedupeOutcome {
 	if (capture.newLogin && !capture.generated) return { kind: "save" };
 	const outcome = dedupeCapture(capture.hostname, capture.username, capture.password, capture.port);
