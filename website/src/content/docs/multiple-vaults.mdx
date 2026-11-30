@@ -29,14 +29,14 @@ keywords:
 updatedDate: 2026-11-07
 ---
 
-One device can hold several vaults, for example one for work and one for personal use. Each vault has its own master password, recovery code, entries, synced devices and backups.
+One device can hold several vaults, for example one for work and one for personal use. Each vault has its own master password, <Since commit="c579d420">emergency code</Since><Until commit="c579d420">recovery code</Until>, entries, synced devices and backups.
 
 ## Create another vault
 
 1. Lock your vault with the lock button at the top of Bramble.
 2. On the unlock screen, choose **Create another vault**. If you already have several vaults, choose **Choose a different vault**, then **Create new vault** at the end of the list.
 3. On **Add a vault**, give it a **Vault name** if you like, then set its master password.
-4. Choose **Create vault** and save the new vault's recovery code.
+4. Choose **Create vault** and save the new vault's <Since commit="c579d420">emergency code</Since><Until commit="c579d420">recovery code</Until>.
 
 The other tabs work here too:
 
@@ -64,7 +64,7 @@ A vault without a name shows as **Vault 1**, **Vault 2** and so on, by its place
 3. Enter the vault's master password, or confirm with your security key if the vault has no master password.
 4. Choose **Delete this vault**.
 
-This deletes the vault and its files from this device only. Your other devices keep their copy. If it was your only vault, Bramble goes back to the welcome screen.<Since commit="0838a85a"> A vault you can't open, or one deleted on another device that's still listed here, can go from the list of vaults: choose **Delete a vault**, choose the vault, type its name and choose **Delete vault**. No password is needed.</Since>
+This deletes the vault and its files from this device only. Your other devices keep their copy. If it was your only vault, Bramble goes back to the welcome screen. A vault you can't open, or one deleted on another device that's still listed here, can go from the list of vaults: choose **Delete a vault**, choose the vault, type its name and choose **Delete vault**. No password is needed.
 
 <Callout type="warning" title="Back up first">
 Deleting can't be undone on this device. If no other device has the vault, [back it up](/docs/back-up-your-vault) before you delete it.

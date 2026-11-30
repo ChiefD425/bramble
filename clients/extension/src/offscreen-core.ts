@@ -18,15 +18,14 @@ import type {
 	WrappedFileKey,
 } from "@core/adapters/crypto";
 import { buildCryptoAdapter } from "@core/adapters/crypto-wasm";
+import { type AdmissionState, AdmissionStateSchema } from "@core/sync/admission";
 import { decodeEntriesPayload } from "@core/sync/entries-payload";
 import {
-	admitEntry,
 	decodeRoster,
 	emptyRoster,
 	encodeRoster,
 	mayEnroll,
-	type RosterEntry,
-	RosterEntrySchema,
+	type RosterPayload,
 } from "@core/sync/roster";
 import { blobLinkDialer } from "@core/sync/transport/blob-link";
 import {
@@ -35,11 +34,16 @@ import {
 	wantedFromPayload,
 } from "@core/sync/transport/blob-sync";
 import { type EnrollWasm, startEnroll } from "@core/sync/transport/enroll-host";
+import {
+	type InviteAdmission,
+	inviterJudge,
+	joinerRoster,
+} from "@core/sync/transport/enroll-judge";
 import type { MeshSession } from "@core/sync/transport/peer-session";
 import {
+	judgeRosterEnvelope,
 	type RosterSyncWasm,
 	startRosterSync,
-	verifyRosterEnvelope,
 } from "@core/sync/transport/roster-sync";
 import { base64ToBytes } from "@core/util/bytes";
 import type { PortableVaultBlob } from "@core/wasm";
@@ -117,6 +121,10 @@ export interface SyncBridge {
 	pushRemotePayload: (vaultId: string, payloadJson: string) => Promise<void>;
 	fetchLocalRoster: (vaultId: string) => Promise<string>;
 	pushRemoteRoster: (vaultId: string, rosterJson: string) => Promise<void>;
+	/** The vault's group admission state, null when this device has no key yet. */
+	fetchAdmission?: (vaultId: string) => Promise<AdmissionState | null>;
+	/** New devices the vault's session could not let in yet (JSON `WaitingDevice[]`). */
+	pushWaiting?: (vaultId: string, waitingJson: string) => Promise<void>;
 	/** An attachment arrived from a peer: a backup that was waiting for it can run now. */
 	blobArrived?: () => void;
 	/** Frames to the desktop app over the native link, which the background owns. Bridged rather
@@ -251,6 +259,10 @@ async function startSyncSessions(opts: RosterSyncMsg, bridge: SyncBridge): Promi
 		},
 		fetchLocalRoster: () => bridge.fetchLocalRoster(opts.vaultId),
 		pushRemoteRoster: (json: string) => bridge.pushRemoteRoster(opts.vaultId, json),
+		fetchAdmission: async () => (await bridge.fetchAdmission?.(opts.vaultId)) ?? null,
+		pushWaiting: async (json: string) => {
+			await bridge.pushWaiting?.(opts.vaultId, json);
+		},
 	};
 	// The desktop app on this machine syncs over the link only, never the relay.
 	let desktopKey = await Promise.race([
@@ -361,6 +373,15 @@ interface RosterSignWasm {
 	roster_sign(secretB64: string, message: string): string;
 	roster_admission_public_key(password: string, saltB64: string): string;
 	roster_admission_sign(password: string, saltB64: string, message: string): string;
+	pairing_pake_start(
+		sessionId: number,
+		password: string,
+		saltB64: string,
+		ownStaticB64: string,
+		initiator: boolean,
+	): string;
+	pairing_pake_finish(sessionId: number, peerMessageB64: string): string;
+	pairing_pake_verify(sessionId: number, peerTagB64: string): boolean;
 }
 
 /** Everything the offscreen host drives off the one wasm module: the vault-crypto surface plus the
@@ -797,12 +818,16 @@ async function decodeQrDataUrl(dataUrl: string): Promise<string | null> {
 	return jsQR(data, width, height)?.data ?? null;
 }
 
-/** Inviter, host-side: admission-sign a joiner's entry with the re-entered master password. */
-export function joinerAdmitter(admission: { password: string; saltB64: string; adminId: string }) {
-	return (entry: RosterEntry) =>
-		admitEntry(entry, admission.adminId, async (message) =>
-			(await getWasm()).roster_admission_sign(admission.password, admission.saltB64, message),
-		);
+/** Inviter, host-side: judge a joiner against the roster being shared, with the typed password. */
+export function joinerJudgeFor(admission: InviteAdmission, roster: RosterPayload | undefined) {
+	return inviterJudge(
+		admission,
+		roster ?? emptyRoster(),
+		async (key, message, sig) =>
+			Boolean(await (await getWasm()).roster_verify?.(key, message, sig)),
+		async (password, saltB64, message) =>
+			(await getWasm()).roster_admission_sign(password, saltB64, message),
+	);
 }
 
 /**
@@ -821,10 +846,11 @@ export async function addEnrolledToLocalRoster(
 	entryJson: string,
 ): Promise<void> {
 	try {
-		const entry = RosterEntrySchema.parse(JSON.parse(entryJson));
+		const added = joinerRoster(entryJson);
+		if (!added) throw new Error("not a device introduction");
 		const local = await bridge.fetchLocalRoster(vaultId).then(decodeRoster).catch(emptyRoster);
-		if (!mayEnroll(local, entry)) return;
-		await bridge.pushRemoteRoster(vaultId, encodeRoster({ devices: [entry], revoked: [] }));
+		if (!added.devices.every((entry) => mayEnroll(local, entry))) return;
+		await bridge.pushRemoteRoster(vaultId, encodeRoster(added));
 	} catch (err) {
 		console.warn("[offscreen] host-side roster add failed", err);
 	}
@@ -1029,11 +1055,17 @@ export async function handleHostMessage(type: string, payload: unknown): Promise
 			}
 			case "SYNC_ROSTER_VERIFY": {
 				const w = await getWasm();
-				const { rosterJson, localJson } = RosterVerifyHostMsgSchema.parse(payload);
+				const { rosterJson, localJson, admissionJson } = RosterVerifyHostMsgSchema.parse(payload);
 				const local = decodeRoster(localJson);
+				const state =
+					admissionJson === null ? null : AdmissionStateSchema.parse(JSON.parse(admissionJson));
 				return {
 					ok: true,
-					data: await verifyRosterEnvelope({ roster: local, wasm: w }, rosterJson, local),
+					data: await judgeRosterEnvelope(
+						{ roster: local, wasm: w, fetchAdmission: async () => state },
+						rosterJson,
+						local,
+					),
 				};
 			}
 			case "SYNC_ROSTER_ADMISSION_PUBKEY": {
@@ -1066,7 +1098,9 @@ export async function handleHostMessage(type: string, payload: unknown): Promise
 				const viaLink = role === "joiner" && (opts as { viaLink?: boolean }).viaLink === true;
 				enrollSession = await startEnroll(role, {
 					...opts,
-					admit: admission ? joinerAdmitter(admission) : undefined,
+					judge: admission
+						? joinerJudgeFor(admission, (opts as EnrollInviteMsg).roster)
+						: undefined,
 					wasm: w,
 					report: reportSyncStatus,
 					peerSource: viaLink

@@ -14,7 +14,7 @@ import { collectBlobs } from "./files";
 import { decodePlaintext, type MailboxPlaintext } from "./plaintext";
 import { type InboxResponse, MAX_MESSAGE_BYTES } from "./protocol";
 import { hasGap, recordDelta, recordPart, recordSnapshot } from "./sequence";
-import type { MailboxState } from "./state";
+import { type MailboxState, noteRefused } from "./state";
 
 export interface DrainResult {
 	merged: number;
@@ -24,8 +24,8 @@ export interface DrainResult {
 	interrupted: boolean;
 	/** The inbox said this device is not active (or not a member). */
 	deactivated: boolean;
-	/** Hashes others want that the mailbox lacks, every page. */
-	wanted: string[];
+	/** Hashes others want and have no delivery for, with who wants each, every page. */
+	wanted: InboxResponse["wanted"];
 }
 
 type Message = InboxResponse["messages"][number];
@@ -155,6 +155,7 @@ async function receive(
 		return "ack";
 	}
 	if (!activeSigKeys(await ctx.vault.previewRoster(m.roster)).includes(msg.sender)) {
+		noteRefused(state, msg.sender);
 		return refuse(ctx, state, msg, body, "revoked_sender", false);
 	}
 	const applied = await ctx.vault.apply({ entries: m.entries, roster: m.roster });
@@ -225,7 +226,7 @@ export async function drainInbox(ctx: MailboxContext, state: MailboxState): Prom
 		}
 		if (!wantedDone) {
 			result.wanted.push(...page.wanted);
-			wantedAfter = page.wanted.at(-1);
+			wantedAfter = page.wanted.at(-1)?.hash;
 			wantedDone = !page.wantedMore || wantedAfter === undefined;
 		}
 		const progress = ack.messages.length + ack.blobs.length + ack.markers.length;

@@ -15,7 +15,8 @@ comments point here instead of repeating it.
 | [security-keys.md](security-keys.md) | WebAuthn PRF / hmac-secret unlock, two-ceremony registration, one-prompt unlock across keys |
 | [totp.md](totp.md) | Stored authenticator keys: accepted input shapes and the "only digits reach the page" model |
 | [totp-uri-handler.md](totp-uri-handler.md) | Appearing in iOS's and macOS's "Set Up Codes In" and Android's chooser by handling inbound `otpauth://` URIs (macOS planned), and why an arriving URI is both untrusted and a secret |
-| [recovery-codes.md](recovery-codes.md) | High-entropy offline recovery codes: format, entropy, normalization |
+| [recovery-codes.md](recovery-codes.md) | High-entropy offline recovery codes (the UI's emergency code): format, entropy, normalization |
+| [remote-erase.md](remote-erase.md) | Design: erasing a lost device with an order signed by a key from the emergency code, pinned per device, and a reset that reaches every device |
 | [vault-format.md](vault-format.md) | The VLT1 v2 on-disk binary layout and TLV slots |
 | [password-changelog.md](password-changelog.md) | Superseded passwords kept on a login for propagation lag: the cap, who may write the field, and where it must not leak |
 | [autofill.md](autofill.md) | Index, matching, the fetch-on-pick fill model, corner prompt, password generation |
@@ -44,6 +45,7 @@ comments point here instead of repeating it.
 | [sync-conflicts.md](sync-conflicts.md) | Plan: stop losing concurrent edits to one entry. Phase A keeps every concurrent version as version-vector siblings and shows the conflict; Phase B merges field groups inside the crypto core, falling back to a Phase A conflict when both sides changed the same group |
 | [p2p-sync-testing.md](p2p-sync-testing.md) | Exercising device sync locally with two browser profiles + the relay |
 | [sync-vault-pinning-and-quarantine.md](sync-vault-pinning-and-quarantine.md) | Plan: pin extension sync to one vault, silently quarantine entries a vault can't decrypt, refuse foreign entries at merge, calm unlock errors |
+| [attachment-metadata-scrubbing.md](attachment-metadata-scrubbing.md) | Plan: Security → Attachments → "Scrub metadata" (synced, on by default): one Rust scrubber run beside the sealer on every target, per-format keep lists (EXIF, XMP, document properties, movie location), verify-or-keep-original, and a throwaway Worker for hostile-file parsing in the extension |
 | [file-attachments.md](file-attachments.md) | Plan: files in a vault (entry attachments + standalone Files items); why the bytes cannot ride the entries payload, the immutable content-addressed blob store, per-file FEK + STREAM chunked AEAD, and the WebRTC-only transfer (direct or TURN, never forwarded by the signalling relay) |
 | [cloud-storage-backups.md](cloud-storage-backups.md) | Planned scheduled encrypted backups: why the provider need not be zero-knowledge, and targeting S3 + WebDAV to cover Nextcloud/self-host and the privacy providers; desktop folder target and iOS iCloud folder; Google Drive on Bramble's Desktop-type OAuth client, or the user's own |
 | [synced-settings.md](synced-settings.md) | Plan: a third `PrefScope` (`"synced"`) so a setting crosses devices by one word in the scope table; the stamped map it rides in, why absent must mean "no opinion", and why a locked-readable pref can never be synced |

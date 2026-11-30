@@ -5,6 +5,7 @@
 // hostHttp, which runs a transfer in the host so a long upload outlives the service worker.
 
 import { fetchTransport } from "@core/adapters/http";
+import { liveWaiting, waitingSigKeys } from "@core/sync/admission-store";
 import {
 	createMailboxVaultPort,
 	type MailboxCryptoPort,
@@ -17,12 +18,21 @@ import {
 	metaStateStore,
 } from "@core/sync/mailbox";
 import { encodeRoster } from "@core/sync/roster";
+import type { RosterJudgement } from "@core/sync/transport/roster-sync";
 import { idbBlobStore } from "../files/idb";
 import { extensionStorage } from "../storage";
 import { getStoredGroup, getStoredSigningKey, type SigningKeypair } from "../sync/sync-config";
 import { hostBlobMover } from "./host-http";
 import { sendToOffscreen } from "./offscreen-client";
-import { makeVaultSyncPort, queueApply, readLocalState, refusedFor, syncApplyRoster } from "./sync";
+import {
+	makeVaultSyncPort,
+	queueApply,
+	readLocalState,
+	refusedFor,
+	syncApplyRoster,
+	syncPushWaiting,
+	vaultAdmission,
+} from "./sync";
 
 /** A host call's answer, or its error as an Error carrying the host's message. */
 async function host<T>(message: {
@@ -79,13 +89,25 @@ export function mailboxVaultPort(vaultId: string, current: () => boolean): Mailb
 		rejected: refusedFor(vaultId),
 		readEntries: async () => (await readLocalState(ctx)).payload,
 		readRoster: rosterNow,
+		readWaiting: async () =>
+			waitingSigKeys(liveWaiting(await vaultAdmission(vaultId).waiting(), await rosterNow())),
 		// Through the P2P path's own writer, so the devices list refreshes the same way.
 		writeRoster: (roster) => syncApplyRoster(vaultId, encodeRoster(roster)),
-		verifyRoster: async (rosterJson) =>
-			host<string | null>({
+		verifyRoster: async (rosterJson, keepWaiting) => {
+			const state = await vaultAdmission(vaultId).state();
+			const judged = await host<RosterJudgement | null>({
 				type: "SYNC_ROSTER_VERIFY",
-				payload: { rosterJson, localJson: encodeRoster(await rosterNow()) },
-			}),
+				payload: {
+					rosterJson,
+					localJson: encodeRoster(await rosterNow()),
+					admissionJson: state === null ? null : JSON.stringify(state),
+				},
+			});
+			if (keepWaiting && judged && judged.waiting.length > 0) {
+				await syncPushWaiting(vaultId, JSON.stringify(judged.waiting));
+			}
+			return judged?.roster ?? null;
+		},
 		quarantine: {
 			readQuarantine: (id) => extensionStorage.readQuarantine?.(id) ?? Promise.resolve(null),
 			writeQuarantine: (json, id) =>

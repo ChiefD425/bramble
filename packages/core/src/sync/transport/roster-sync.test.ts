@@ -1,18 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { identityWasm, peerPipe, rosterOf } from "../../test/transport-fakes";
-import {
-	decodeRoster,
-	encodeRoster,
-	mergeRemoteRoster,
-	type RosterEntry,
-	type RosterPayload,
-} from "..";
-import { canonicalAdmission, canonicalRosterEntry, verifyRemoteRoster } from "../roster";
+import { decodeRoster, encodeRoster, type RosterEntry, type RosterPayload } from "..";
+import type { AdmissionRecord } from "../admission";
 import type { Channel } from "./channel";
 import type { PeerSession } from "./mesh";
 import { currentRoster } from "./peer-auth";
 import type { MeshSession } from "./peer-session";
 import {
+	judgeRosterEnvelope,
 	type RosterSyncWasm,
 	reapRevoked,
 	reapStale,
@@ -115,330 +110,227 @@ describe("verifyRosterEnvelope (Item A: reject impersonation before merge)", () 
 		expect(decodeRoster(out as string).devices.map((d) => d.id)).toEqual(["laptop"]);
 	});
 
-	it("passes the roster through unchanged when the host has no roster_verify (degrade)", async () => {
-		const json = encodeRoster({ devices: [entry("x", "sk-x", "forged")], revoked: [] });
-		const noVerify = {
-			roster: rosterWith([]),
-			fetchLocalRoster: async () => "",
-			wasm: {} as unknown as RosterSyncWasm,
-		};
-		expect(await verifyRosterEnvelope(noVerify, json)).toBe(json);
-	});
-
 	it("returns null on an unparseable roster", async () => {
 		expect(await verifyRosterEnvelope(opts(rosterWith([])), "not json")).toBeNull();
 	});
 });
 
-describe("verifyRosterEnvelope (Item A: password-authority admission gate for new ids)", () => {
-	// Host verdict mock: a signature string of "valid" verifies (covers both the self-sig and the
-	// admission sig; the admission sig is checked against the admitter's published admissionKey).
-	const wasm = {
-		roster_verify: async (_p: string, _m: string, sig: string) => sig === "valid",
-	} as unknown as RosterSyncWasm;
-
-	// A live member that admits others: it has published an admissionKey (derived from the master
-	// password), so peers can verify who it admits.
-	const admitter: RosterEntry = {
-		id: "laptop",
-		publicKey: "pk-laptop",
-		label: "laptop",
-		addedAt: 0,
-		hlc: { wall: 1, counter: 0, node: "laptop" },
-		sigKey: "sk-laptop",
-		sig: "valid",
-		admissionKey: "adm-laptop",
-	};
-	const local: RosterPayload = { devices: [admitter], revoked: [] };
-	const opts = { roster: local, fetchLocalRoster: async () => encodeRoster(local), wasm };
-
-	// A brand-new, self-signed joiner id, admitted by `laptop` (the shape the inviter produces).
-	const joiner = (admissionSig: string, by = "laptop"): RosterEntry => ({
-		id: "phone",
-		publicKey: "pk-phone",
-		label: "phone",
-		addedAt: 0,
-		hlc: { wall: 2, counter: 0, node: "phone" },
-		sigKey: "sk-phone",
-		sig: "valid",
-		admission: { by, sig: admissionSig },
-	});
-	const idsAfter = async (
-		o: Parameters<typeof verifyRosterEnvelope>[0],
-		remote: RosterPayload,
-	): Promise<string[]> => {
-		const out = await verifyRosterEnvelope(o, encodeRoster(remote));
-		return decodeRoster(out as string).devices.map((d) => d.id);
-	};
-
-	it("admits a new id whose admission is signed by a live member's admission key", async () => {
-		expect(await idsAfter(opts, { devices: [admitter, joiner("valid")], revoked: [] })).toContain(
-			"phone",
-		);
-	});
-
-	it("drops a new id whose admission signature is invalid", async () => {
-		expect(
-			await idsAfter(opts, { devices: [admitter, joiner("forged")], revoked: [] }),
-		).not.toContain("phone");
-	});
-
-	it("drops a new id admitted by a non-member", async () => {
-		expect(
-			await idsAfter(opts, { devices: [admitter, joiner("valid", "ghost")], revoked: [] }),
-		).not.toContain("phone");
-	});
-
-	it("drops a new id admitted by a member with no published admission key", async () => {
-		const keyless: RosterEntry = {
-			id: "tablet",
-			publicKey: "pk-tablet",
-			label: "tablet",
-			addedAt: 0,
-			hlc: { wall: 3, counter: 0, node: "tablet" },
-			sigKey: "sk-tablet",
-			sig: "valid",
-		};
-		const localKeyless: RosterPayload = { devices: [keyless], revoked: [] };
-		const optsKeyless = {
-			roster: localKeyless,
-			fetchLocalRoster: async () => encodeRoster(localKeyless),
-			wasm,
-		};
-		expect(
-			await idsAfter(optsKeyless, {
-				devices: [keyless, joiner("valid", "tablet")],
-				revoked: [],
-			}),
-		).not.toContain("phone");
-	});
-
-	it("tolerates a new signed id with no admission (phase-1 verify-if-present)", async () => {
-		const noAdmission: RosterEntry = {
-			id: "phone",
-			publicKey: "pk-phone",
-			label: "phone",
-			addedAt: 0,
-			hlc: { wall: 2, counter: 0, node: "phone" },
-			sigKey: "sk-phone",
-			sig: "valid",
-		};
-		expect(await idsAfter(opts, { devices: [admitter, noAdmission], revoked: [] })).toContain(
-			"phone",
-		);
-	});
-});
-
-describe("verifyRosterEnvelope (the local roster it judges admissions against)", () => {
-	// The optional third argument is the trust anchor for the admission gate: `admitter` is looked
-	// up in it, so handing in a stale roster would let a since-revoked member keep admitting. The
-	// receive loop passes the roster it already gated on; every other caller must omit it and take
-	// the fresh read. See docs/p2p-sync-revocation-hardening.md.
-	const wasm = {
-		roster_verify: async (_p: string, _m: string, sig: string) => sig === "valid",
-	} as unknown as RosterSyncWasm;
-	const admitter: RosterEntry = {
-		id: "laptop",
-		publicKey: "pk-laptop",
-		label: "laptop",
-		addedAt: 0,
-		hlc: { wall: 1, counter: 0, node: "laptop" },
-		sigKey: "sk-laptop",
-		sig: "valid",
-		admissionKey: "adm-laptop",
-	};
-	const joiner: RosterEntry = {
-		id: "phone",
-		publicKey: "pk-phone",
-		label: "phone",
-		addedAt: 0,
-		hlc: { wall: 2, counter: 0, node: "phone" },
-		sigKey: "sk-phone",
-		sig: "valid",
-		admission: { by: "laptop", sig: "valid" },
-	};
-	const gossiped = encodeRoster({ devices: [admitter, joiner], revoked: [] });
-	const idsOf = (out: string | null) => decodeRoster(out as string).devices.map((d) => d.id);
-
-	it("uses the roster it is handed, without reading storage again", async () => {
-		const withAdmitter: RosterPayload = { devices: [admitter], revoked: [] };
-		const fetchLocalRoster = vi.fn(async () => encodeRoster({ devices: [], revoked: [] }));
-
-		const out = await verifyRosterEnvelope(
-			{ roster: withAdmitter, fetchLocalRoster, wasm },
-			gossiped,
-			withAdmitter,
-		);
-
-		expect(idsOf(out)).toContain("phone");
-		expect(fetchLocalRoster).not.toHaveBeenCalled();
-	});
-
-	it("reads the roster fresh when none is handed in", async () => {
-		// Same inputs, minus the third argument: the admitter is absent from storage, so the
-		// admission has no live member behind it and the joiner is dropped.
-		const snapshot: RosterPayload = { devices: [admitter], revoked: [] };
-		const fetchLocalRoster = vi.fn(async () => encodeRoster({ devices: [], revoked: [] }));
-
-		const out = await verifyRosterEnvelope({ roster: snapshot, fetchLocalRoster, wasm }, gossiped);
-
-		expect(idsOf(out)).not.toContain("phone");
-		expect(fetchLocalRoster).toHaveBeenCalled();
-	});
-
-	it("rejects an admission by a member the handed-in roster no longer lists", async () => {
-		const revokedAdmitter: RosterPayload = { devices: [], revoked: [] };
-		const out = await verifyRosterEnvelope(
-			{ roster: revokedAdmitter, fetchLocalRoster: async () => "", wasm },
-			gossiped,
-			revokedAdmitter,
-		);
-		expect(idsOf(out)).not.toContain("phone");
-	});
-});
-
-describe("one envelope that carries both a voucher and who it vouches for", () => {
-	// An inviter publishes its admission key when it invites, so a device that was away meets that
-	// key and the new device in the same envelope, and the sender then has no reason to send it again
-	// for 10 minutes. A phone isn't open that long, so the new device stayed shut out (issue #205).
-	const sessions: MeshSession[] = [];
-	afterEach(() => {
-		for (const s of sessions.splice(0)) s.stop();
-	});
-
-	/** Signatures that verify only under the key that made them. */
-	const verifyingWasm = () => ({
-		...identityWasm(),
-		roster_verify: vi.fn(async (key: string, _message: string, sig: string) => sig === `by:${key}`),
-	});
-	const device = (
-		id: string,
-		publicKey: string,
-		wall: number,
-		extra: Partial<RosterEntry> = {},
-	): RosterEntry => ({
+describe("judgeRosterEnvelope (the group admission key)", () => {
+	const entry = (id: string, wall = 5): RosterEntry => ({
 		id,
-		publicKey,
+		publicKey: `pk-${id}`,
 		label: id,
-		addedAt: 0,
+		addedAt: 1,
 		hlc: { wall, counter: 0, node: id },
 		sigKey: `sk-${id}`,
-		sig: `by:sk-${id}`,
-		...extra,
+		sig: "valid",
 	});
-	const self = device("me", "aaaa", 1);
-	const inviterBefore = device("inviter", "bbbb", 1);
-	const inviter = device("inviter", "bbbb", 2, { admissionKey: "adm-inviter" });
-	const admittedBy = (by: string, key: string) => ({ admission: { by, sig: `by:${key}` } });
+	const admit = (key: string, sig: string, ...entries: RosterEntry[]): AdmissionRecord => ({
+		kind: "admit",
+		key,
+		devices: entries.map((e) => ({
+			id: e.id,
+			publicKey: e.publicKey,
+			sigKey: e.sigKey,
+			addedAt: e.addedAt,
+		})),
+		sig,
+	});
+	const wasm = {
+		roster_verify: async (_p: string, _m: string, sig: string) => sig === "valid",
+	} as unknown as RosterSyncWasm;
+	const laptop = entry("laptop", 1);
+	const local: RosterPayload = { devices: [laptop], revoked: [] };
+	const state = (key: string | null) =>
+		key === null ? null : { slotId: "s", key, previous: [] as string[] };
+	const judge = (
+		remote: RosterPayload,
+		own: string | null,
+		require: { signatures?: boolean; admission?: boolean } = {},
+		host = wasm,
+	) =>
+		judgeRosterEnvelope(
+			{ roster: local, wasm: host, fetchAdmission: async () => state(own) },
+			encodeRoster(remote),
+			local,
+			require,
+		);
+	const devicesOf = (json: string) =>
+		decodeRoster(json)
+			.devices.map((d) => d.id)
+			.sort();
+	const on = { admission: true };
 
-	/** A device holding `local` receives `gossip` once from a real session. Returns what it stored. */
-	async function receive(local: RosterPayload, gossip: RosterPayload) {
-		let stored = local;
-		const wasm = verifyingWasm();
-		const { a, b } = peerPipe();
-		const base = {
-			relayUrl: "wss://relay.invalid",
-			groupKeyB64: "unused",
-			report: () => {},
-			fetchLocalPayload: async () => "",
-			pushRemotePayload: async () => {},
+	it("a known device on a revoked key whose record this device doesn't keep waits instead of vanishing", async () => {
+		const readded = entry("readded");
+		const here: RosterPayload = { devices: [laptop, readded], revoked: [] };
+		const record = admit("K9", "valid", readded);
+		const remote: RosterPayload = {
+			devices: [laptop],
+			revoked: [],
+			revokedKeys: [readded.publicKey],
+			records: [record],
 		};
-		sessions.push(
-			await startRosterSync({
-				...base,
-				devicePrivB64: "priv-aaaa",
-				devicePubB64: "aaaa",
-				roster: local,
-				wasm: wasm as unknown as RosterSyncWasm,
-				fetchLocalRoster: async () => encodeRoster(stored),
-				pushRemoteRoster: async (json) => {
-					stored = mergeRemoteRoster(stored, decodeRoster(json));
-				},
-				peerSource: async ({ onPeer }) => {
-					onPeer(a);
-					return { stop() {} };
-				},
-			}),
-			await startRosterSync({
-				...base,
-				devicePrivB64: "priv-bbbb",
-				devicePubB64: "bbbb",
-				roster: gossip,
-				wasm: identityWasm(),
-				fetchLocalRoster: async () => encodeRoster(gossip),
-				peerSource: async ({ onPeer }) => {
-					onPeer(b);
-					return { stop() {} };
-				},
-			}),
+		const judged = await judgeRosterEnvelope(
+			{ roster: here, wasm, fetchAdmission: async () => state("K1") },
+			encodeRoster(remote),
+			here,
 		);
-		return { ids: () => stored.devices.map((d) => d.id), wasm, stored: () => stored };
-	}
-
-	it("lets a new device in on the admission key that arrived with it", async () => {
-		const phone = device("phone", "cccc", 3, admittedBy("inviter", "adm-inviter"));
-
-		const { ids } = await receive(
-			{ devices: [self, inviterBefore], revoked: [] },
-			{ devices: [self, inviter, phone], revoked: [] },
-		);
-
-		await vi.waitFor(() => expect(ids()).toContain("phone"));
+		expect(judged?.waiting.map((w) => [w.entry.id, w.records])).toEqual([["readded", [record]]]);
 	});
 
-	it("follows a chain of devices that each admitted the next", async () => {
-		const tablet = device("tablet", "dddd", 3, {
-			admissionKey: "adm-tablet",
-			...admittedBy("inviter", "adm-inviter"),
-		});
-		const phone = device("phone", "cccc", 4, admittedBy("tablet", "adm-tablet"));
-
-		const { ids } = await receive(
-			{ devices: [self, inviterBefore], revoked: [] },
-			{ devices: [self, inviter, tablet, phone], revoked: [] },
+	it("one on a revoked key that no record names waits too, as one an older version added", async () => {
+		const readded = entry("readded");
+		const here: RosterPayload = { devices: [laptop, readded], revoked: [] };
+		const remote: RosterPayload = {
+			devices: [laptop],
+			revoked: [],
+			revokedKeys: [readded.publicKey],
+		};
+		const judged = await judgeRosterEnvelope(
+			{ roster: here, wasm, fetchAdmission: async () => state("K1") },
+			encodeRoster(remote),
+			here,
 		);
-
-		await vi.waitFor(() => expect(ids()).toEqual(expect.arrayContaining(["tablet", "phone"])));
+		expect(judged?.waiting.map((w) => [w.entry.id, w.records])).toEqual([["readded", []]]);
 	});
 
-	it("won't take an admission key from an update that fails its own signature", async () => {
-		const forged = { ...inviter, sig: "by:someone-else" };
-		const phone = device("phone", "cccc", 3, admittedBy("inviter", "adm-inviter"));
-
-		const { ids, stored, wasm } = await receive(
-			{ devices: [self, inviterBefore], revoked: [] },
-			{ devices: [self, forged, phone], revoked: [] },
+	it("a waiting device keeps the records under keys this device already holds, ahead of junk", async () => {
+		const tablet = entry("tablet");
+		const here: RosterPayload = {
+			devices: [laptop],
+			revoked: [],
+			records: [admit("K", "valid", laptop)],
+		};
+		const junk = ["J1", "J2", "J3", "J4"].map((k) => admit(k, "valid", tablet));
+		const real = admit("K", "valid", tablet);
+		const remote: RosterPayload = {
+			devices: [laptop, tablet],
+			revoked: [],
+			records: [...junk, real],
+		};
+		// No key yet: this device can't tell which record is real, so it keeps the tablet waiting.
+		const judged = await judgeRosterEnvelope(
+			{ roster: here, wasm, fetchAdmission: async () => state(null) },
+			encodeRoster(remote),
+			here,
+			on,
 		);
-
-		await vi.waitFor(() => expect(wasm.roster_verify).toHaveBeenCalled());
-		await new Promise((r) => setTimeout(r, 30));
-		expect(ids()).not.toContain("phone");
-		expect(stored().devices.find((d) => d.id === "inviter")?.admissionKey).toBeUndefined();
+		expect(judged?.waiting[0]?.records).toContainEqual(real);
 	});
 
-	it("stops looking again once a pass lets nobody new in", async () => {
-		const stranger = device("stranger", "eeee", 3, admittedBy("nobody", "adm-nobody"));
-		const roster = { devices: [self, inviter, stranger], revoked: [] };
-
-		const { ids, wasm } = await receive({ devices: [self, inviter], revoked: [] }, roster);
-
-		await vi.waitFor(() => expect(wasm.roster_verify).toHaveBeenCalled());
-		await new Promise((r) => setTimeout(r, 30));
-		expect(ids()).not.toContain("stranger");
-		// Two passes over three self-signatures: the one that was refused, and the look that found
-		// nothing had changed.
-		expect(wasm.roster_verify.mock.calls.length).toBeLessThanOrEqual(6);
+	it("checks at most 256 new record signatures in one roster", async () => {
+		let checked = 0;
+		const counting = {
+			roster_verify: async (_p: string, message: string, sig: string) => {
+				if (message.includes("group-admission")) checked++;
+				return sig === "valid";
+			},
+		} as unknown as RosterSyncWasm;
+		const records = Array.from({ length: 300 }, (_, i) => admit(`F${i}`, "valid", laptop));
+		await judge({ devices: [laptop], revoked: [], records }, "K1", {}, counting);
+		expect(checked).toBe(256);
 	});
 
-	it("looks once when nothing was refused", async () => {
-		const { wasm } = await receive(
-			{ devices: [self, inviter], revoked: [] },
-			{ devices: [self, inviter], revoked: [] },
-		);
+	it("a roster judged twice checks each record's signature once", async () => {
+		const checked: string[] = [];
+		const counting = {
+			roster_verify: async (_p: string, message: string, sig: string) => {
+				if (message.includes("group-admission")) checked.push(sig);
+				return sig === "valid";
+			},
+		} as unknown as RosterSyncWasm;
+		const remote: RosterPayload = {
+			devices: [laptop],
+			revoked: [],
+			records: [admit("K9", "valid", laptop), admit("K8", "junk", laptop)],
+		};
+		await judge(remote, "K1", {}, counting);
+		const first = checked.length;
+		expect(first).toBe(2);
+		await judge(remote, "K1", {}, counting);
+		expect(checked).toHaveLength(first);
+	});
 
-		await vi.waitFor(() => expect(wasm.roster_verify).toHaveBeenCalled());
-		await new Promise((r) => setTimeout(r, 30));
-		expect(wasm.roster_verify).toHaveBeenCalledTimes(2);
+	it("a record with a bad signature is dropped before anything reads it", async () => {
+		const phone = entry("phone");
+		const out = await judge(
+			{ devices: [laptop, phone], revoked: [], records: [admit("K", "forged", phone)] },
+			"K",
+			on,
+		);
+		expect(decodeRoster(out?.roster ?? "").records).toBeUndefined();
+		expect(out?.waiting.map((w) => w.entry.id)).toEqual(["phone"]);
+	});
+
+	it("with admission required, a device admitted under this device's key is let in", async () => {
+		const phone = entry("phone");
+		const out = await judge(
+			{ devices: [laptop, phone], revoked: [], records: [admit("K", "valid", phone)] },
+			"K",
+			on,
+		);
+		expect(devicesOf(out?.roster ?? "")).toEqual(["laptop", "phone"]);
+		expect(out?.waiting).toEqual([]);
+	});
+
+	it("a new device heard of without its record waits, and is let in when the record arrives", async () => {
+		const phone = entry("phone");
+		const first = await judge({ devices: [laptop, phone], revoked: [] }, "K", on);
+		expect(devicesOf(first?.roster ?? "")).toEqual(["laptop"]);
+		expect(first?.waiting.map((w) => w.entry.id)).toEqual(["phone"]);
+		const later = await judge(
+			{ devices: [phone], revoked: [], records: [admit("K", "valid", phone)] },
+			"K",
+			on,
+		);
+		expect(devicesOf(later?.roster ?? "")).toEqual(["phone"]);
+	});
+
+	it("a device with no key refuses a new device and keeps syncing the ones it knows", async () => {
+		const phone = entry("phone");
+		const out = await judge(
+			{ devices: [entry("laptop", 9), phone], revoked: [], records: [admit("K", "valid", phone)] },
+			null,
+			on,
+		);
+		expect(devicesOf(out?.roster ?? "")).toEqual(["laptop"]);
+		expect(out?.waiting.map((w) => w.entry.id)).toEqual(["phone"]);
+		expect(out?.waiting[0]?.records).toEqual([admit("K", "valid", phone)]);
+	});
+
+	it("with the flags off, a new device is let in with or without a record", async () => {
+		const out = await judge(
+			{
+				devices: [laptop, entry("phone"), entry("tablet")],
+				revoked: [],
+				records: [admit("K", "valid", entry("phone"))],
+			},
+			null,
+		);
+		expect(devicesOf(out?.roster ?? "")).toEqual(["laptop", "phone", "tablet"]);
+		expect(out?.waiting).toEqual([]);
+	});
+
+	it("a host without roster_verify refuses rosters once either flag is on", async () => {
+		const bare = {} as RosterSyncWasm;
+		const remote = { devices: [laptop], revoked: [] };
+		expect(await judge(remote, "K", { signatures: true }, bare)).toBeNull();
+		expect(await judge(remote, "K", { admission: true }, bare)).toBeNull();
+		expect(await judge(remote, "K", {}, bare)).not.toBeNull();
+	});
+
+	it("an incoming roster's records are cut to the ones this device keeps", async () => {
+		const phone = entry("phone");
+		const out = await judge(
+			{
+				devices: [laptop, phone],
+				revoked: [],
+				records: [admit("K", "valid", phone), admit("J", "valid", phone)],
+			},
+			"K",
+		);
+		expect(decodeRoster(out?.roster ?? "").records).toEqual([admit("K", "valid", phone)]);
 	});
 });
 
@@ -719,149 +611,5 @@ describe("what each tick sends", () => {
 		expect(gotB).toHaveLength(1);
 		await vi.advanceTimersByTimeAsync(3 * TICK);
 		expect(gotB).toEqual(["vault-1", "vault-1"]);
-	});
-});
-
-describe("verifyRosterEnvelope (admissions that outlast a re-stamp)", () => {
-	// A signature here is its key over the exact message, so a changed message fails.
-	const wasm = {
-		roster_verify: async (pub: string, message: string, sig: string) => sig === `${pub}|${message}`,
-	} as unknown as RosterSyncWasm;
-	const selfSigned = (e: RosterEntry): RosterEntry => ({
-		...e,
-		sig: `${e.sigKey}|${canonicalRosterEntry(e)}`,
-	});
-	const laptop = selfSigned({
-		id: "laptop",
-		publicKey: "pk-laptop",
-		label: "laptop",
-		addedAt: 0,
-		hlc: { wall: 1, counter: 0, node: "laptop" },
-		sigKey: "sk-laptop",
-		admissionKey: "adm-laptop",
-	});
-	const phone = selfSigned({
-		id: "phone",
-		publicKey: "pk-phone",
-		label: "phone",
-		addedAt: 0,
-		hlc: { wall: 2, counter: 0, node: "phone" },
-		sigKey: "sk-phone",
-	});
-	const admitted: RosterEntry = {
-		...phone,
-		admission: {
-			by: "laptop",
-			sig: `adm-laptop|${canonicalRosterEntry(phone)}`,
-			stableSig: `adm-laptop|${canonicalAdmission(phone)}`,
-		},
-	};
-	// The phone publishes its own admission key: a new stamp, re-signed by itself.
-	const restamped = selfSigned({
-		...admitted,
-		hlc: { wall: 5, counter: 0, node: "phone" },
-		admissionKey: "adm-phone",
-	});
-	const local: RosterPayload = { devices: [laptop], revoked: [] };
-	const opts = (roster: RosterPayload) => ({
-		roster,
-		fetchLocalRoster: async () => encodeRoster(roster),
-		wasm,
-	});
-	const kept = async (roster: RosterPayload, remote: RosterEntry) => {
-		const out = await verifyRosterEnvelope(
-			opts(roster),
-			encodeRoster({ devices: [remote], revoked: [] }),
-		);
-		return decodeRoster(out as string).devices.map((d) => d.id);
-	};
-
-	it("an admission still verifies after its entry is re-stamped", async () => {
-		expect(await kept(local, restamped)).toEqual(["phone"]);
-	});
-
-	it("an admission with only the old form still verifies at its stamp", async () => {
-		const legacy = {
-			...phone,
-			admission: { by: "laptop", sig: `adm-laptop|${canonicalRosterEntry(phone)}` },
-		};
-		expect(await kept(local, legacy)).toEqual(["phone"]);
-	});
-
-	it("a forged stable signature is refused", async () => {
-		const forged = { ...restamped, admission: { by: "laptop", sig: "x", stableSig: "forged" } };
-		expect(await kept(local, forged)).toEqual([]);
-	});
-
-	it("a stable signature counts only on an entry its owner signed", async () => {
-		// It doesn't cover the admission key, so any member could otherwise set that key.
-		const { sig: _dropped, ...unsigned } = { ...restamped, admissionKey: "adm-attacker" };
-		expect(await kept(local, unsigned)).toEqual([]);
-	});
-
-	// The admitter may be gone by now, so nothing here can verify: these turn on the comparison.
-	const afterGossip = (had: RosterEntry, got: RosterEntry) =>
-		verifyRemoteRoster(
-			{ devices: [laptop, had], revoked: [] },
-			{ devices: [got], revoked: [] },
-			() => true,
-			() => false,
-		).devices[0];
-
-	it("a copy without the stable signature keeps the admission, whichever side lacks it", () => {
-		const { stableSig: _dropped, ...legacy } = admitted.admission ?? { by: "", sig: "" };
-		const older = { ...admitted, admission: legacy };
-		expect(afterGossip(admitted, older)?.admission?.by).toBe("laptop");
-		expect(afterGossip(older, admitted)?.admission?.by).toBe("laptop");
-	});
-
-	it("a different stable signature has to verify", () => {
-		const other = { ...admitted, admission: { by: "laptop", sig: "s", stableSig: "other" } };
-		const had = { ...admitted, admission: { by: "laptop", sig: "s", stableSig: "held" } };
-		expect(afterGossip(had, other)?.admission).toBeUndefined();
-	});
-
-	it("an entry that changes a key it was admitted under loses the admission", () => {
-		expect(
-			afterGossip(admitted, { ...admitted, publicKey: "pk-tablet" })?.admission,
-		).toBeUndefined();
-	});
-
-	it("an admission by a device sharing the entry's key is refused", async () => {
-		// A member, while still trusted, planted an alias carrying its key and an admission key of
-		// its choosing; the alias now vouches for a second alias.
-		const alias = selfSigned({
-			id: "alias1",
-			publicKey: "pk-alias1",
-			label: "alias1",
-			addedAt: 0,
-			hlc: { wall: 3, counter: 0, node: "alias1" },
-			sigKey: "sk-mal",
-			admissionKey: "adm-mal",
-		});
-		const roster: RosterPayload = { devices: [laptop, alias], revoked: [] };
-		for (const shared of [{ sigKey: "sk-mal" }, { publicKey: "pk-alias1", sigKey: "sk-other" }]) {
-			const second = selfSigned({
-				id: "alias2",
-				publicKey: "pk-alias2",
-				label: "alias2",
-				addedAt: 0,
-				hlc: { wall: 4, counter: 0, node: "alias2" },
-				...shared,
-			});
-			const vouched = {
-				...second,
-				admission: {
-					by: "alias1",
-					sig: `adm-mal|${canonicalRosterEntry(second)}`,
-					stableSig: `adm-mal|${canonicalAdmission(second)}`,
-				},
-			};
-			expect(await kept(roster, vouched)).toEqual([]);
-		}
-	});
-
-	it("a member's admission of another member still holds", async () => {
-		expect(await kept(local, admitted)).toEqual(["phone"]);
 	});
 });

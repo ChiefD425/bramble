@@ -48,6 +48,8 @@ export function MasterPasswordSection() {
 	// or first-time on a key-only vault); null = form closed.
 	const [formMode, setFormMode] = useState<null | "change" | "set">(null);
 	const [pwSuccess, setPwSuccess] = useState<null | "changed" | "set">(null);
+	/** A recovery-code change in a synced vault: the other devices still use the old password. */
+	const [othersOld, setOthersOld] = useState(false);
 	const [formError, setFormError] = useState<string | null>(null);
 	const [confirmingDisable, setConfirmingDisable] = useState(false);
 	const [disableError, setDisableError] = useState<string | null>(null);
@@ -106,14 +108,18 @@ export function MasterPasswordSection() {
 						"currentPassword",
 						{
 							message: withRecoveryCode
-								? t`Recovery code is incorrect`
+								? t`Emergency code is incorrect`
 								: t`Current password is incorrect`,
 						},
 						{ shouldFocus: true },
 					);
 					return;
 				}
-				await changeMasterPassword(newPassword);
+				const { othersOnOldPassword } = await changeMasterPassword(
+					newPassword,
+					withRecoveryCode ? undefined : currentPassword,
+				);
+				setOthersOld(othersOnOldPassword);
 				setPwSuccess("changed");
 			} else {
 				await setMasterPassword(newPassword);
@@ -170,11 +176,13 @@ export function MasterPasswordSection() {
 				<p className="text-xs text-primary">
 					{hasPasswordSlot ? (
 						<Trans>
-							You unlocked with your recovery code. If you've forgotten your master password, change
-							it here.
+							You unlocked with your emergency code. If you've forgotten your master password,
+							change it here.
 						</Trans>
 					) : (
-						<Trans>You unlocked with your recovery code. You can set a master password here.</Trans>
+						<Trans>
+							You unlocked with your emergency code. You can set a master password here.
+						</Trans>
 					)}
 				</p>
 			)}
@@ -238,6 +246,11 @@ export function MasterPasswordSection() {
 					{pwSuccess === "changed" ? t`Master password updated.` : t`Master password set.`}
 				</p>
 			)}
+			{pwSuccess === "changed" && othersOld && !formMode && (
+				<p className="text-xs text-muted-foreground pl-12">
+					{t`Your other devices still use the old master password. Change it there too.`}
+				</p>
+			)}
 
 			{formMode && (
 				<form className="ml-12 space-y-3 pt-1" onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -255,12 +268,12 @@ export function MasterPasswordSection() {
 					{formMode === "change" && (
 						<div>
 							<PasswordField
-								label={withRecoveryCode ? t`Current recovery code` : t`Current password`}
+								label={withRecoveryCode ? t`Current emergency code` : t`Current password`}
 								autoFocus
 								error={errors.currentPassword?.message}
 								{...register("currentPassword", {
 									required: withRecoveryCode
-										? t`Enter your recovery code`
+										? t`Enter your emergency code`
 										: t`Enter your current password`,
 								})}
 							/>
@@ -277,7 +290,7 @@ export function MasterPasswordSection() {
 									{withRecoveryCode ? (
 										<Trans>Use your master password instead</Trans>
 									) : (
-										<Trans>Use your recovery code instead</Trans>
+										<Trans>Use your emergency code instead</Trans>
 									)}
 								</Button>
 							)}
@@ -350,7 +363,7 @@ export function MasterPasswordSection() {
 							<p className="text-sm text-muted-foreground mt-1">
 								<Trans>
 									You'll unlock this vault by tapping a key only. If you lose access to all of them,
-									your recovery code is the only way back in. There's no master password to fall
+									your emergency code is the only way back in. There's no master password to fall
 									back on.
 								</Trans>
 							</p>

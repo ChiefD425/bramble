@@ -1,13 +1,11 @@
 ---
-version: 1.43.0
+version: 1.45.0
 ---
 
-I controlli delle violazioni ora coprono ogni accesso e il menu di ciascun elemento consente di duplicarlo o di allegarvi un file.
+L'aggiunta di un dispositivo ora verifica la password principale prima che venga inviato qualsiasi dato della cassaforte.
 
-- Con l'opzione Controllare le password per violazioni attiva, Bramble ora controlla ogni accesso in background, non solo quelli aperti, e ogni accesso mostra quando è stato controllato l'ultima volta.
-- È possibile duplicare un elemento o allegarvi un file dal suo menu ⋮ nell'elenco.
-- Una cassaforte che non è possibile aprire ora può essere eliminata dall'elenco delle casseforti, senza la sua password: selezionare Eliminare una cassaforte.
-- Se più di un accesso salvato potrebbe essere quello modificato, la scheda di aggiornamento ora chiede quale aggiornare invece di sceglierne uno automaticamente.
-- Mai per questo sito ora disattiva solo quel sito, ad esempio wiki.example.com, invece di tutti i siti del suo dominio.
-- Il collegamento all'app desktop funziona in più browser WebKit che eseguono estensioni Chrome.
-- Ogni due settimane, una scheda nell'elenco delle casseforti chiede una volta una donazione. È possibile disattivarla con Ricordamelo ogni due settimane in Impostazioni → Informazioni → Supporto.
+- L'aggiunta di un dispositivo ora verifica che entrambi i dispositivi conoscano la password principale prima che venga inviato qualsiasi dato della cassaforte.
+- Un nuovo dispositivo si sincronizza solo quando gli altri dispositivi confermano che è stato aggiunto con la password principale. Impostazioni → Sincronizzazione mostra quali dispositivi sono confermati e consente di rimuovere quello in attesa.
+- Un dispositivo che si sblocca senza la password principale la richiede una volta, in Impostazioni → Sincronizzazione, per poter verificare i nuovi dispositivi.
+- Il codice di recupero ora si chiama codice di emergenza.
+- Quando il server della casella autogestito non accetta il token di accesso, Bramble ora lo segnala.

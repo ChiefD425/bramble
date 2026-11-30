@@ -1,13 +1,12 @@
 ---
-version: 0.22.0
+version: 0.24.0
 ---
 
-Su macOS, AutoFill inserisce i dati senza chiedere conferma mentre Bramble è sbloccato, ed è possibile modificare la scorciatoia di Accesso rapido.
+L'aggiunta di un dispositivo ora verifica la password principale prima che venga inviato qualsiasi dato della cassaforte, e Bramble non fa più andare a scatti Windows.
 
-- Su macOS, AutoFill inserisce accessi e codici 2FA mentre Bramble è sbloccato, senza chiedere Touch ID o la password principale.
-- È possibile modificare la scorciatoia di Accesso rapido, oppure disattivarla, in Impostazioni → Generale → Scorciatoia di Accesso rapido.
-- Su Linux, aprire Bramble mentre è già in esecuzione riporta in primo piano la sua finestra.
-- Con l'opzione Controllare le password per violazioni attiva, Bramble ora controlla ogni accesso in background, non solo quelli aperti, e ogni accesso mostra quando è stato controllato l'ultima volta.
-- È possibile duplicare un elemento o allegarvi un file dal suo menu ⋮ nell'elenco.
-- Le copie ora vengono cancellate dopo il tempo impostato in Impostazioni → Generale → Auto-cancellazione della clipboard, invece che sempre dopo 30 secondi.
-- Ogni due settimane, una scheda nell'elenco delle casseforti chiede una volta una donazione. È possibile disattivarla con Ricordamelo ogni due settimane in Impostazioni → Informazioni → Supporto.
+- Su Windows, Bramble non fa più andare a scatti l'intero schermo mentre è in esecuzione, e Accesso rapido si apre con le dimensioni corrette.
+- L'aggiunta di un dispositivo ora verifica che entrambi i dispositivi conoscano la password principale prima che venga inviato qualsiasi dato della cassaforte.
+- Un nuovo dispositivo si sincronizza solo quando gli altri dispositivi confermano che è stato aggiunto con la password principale. Impostazioni → Sincronizzazione mostra quali dispositivi sono confermati e consente di rimuovere quello in attesa.
+- Un dispositivo che si sblocca senza la password principale la richiede una volta, in Impostazioni → Sincronizzazione, per poter verificare i nuovi dispositivi.
+- Il codice di recupero ora si chiama codice di emergenza.
+- Quando il server della casella autogestito non accetta il token di accesso, Bramble ora lo segnala.

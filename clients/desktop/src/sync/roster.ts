@@ -26,15 +26,20 @@ import {
 	type HybridClock,
 	makeClock,
 	mergeRemoteRoster,
-	type RosterEntry,
 	type RosterPayload,
 	type StorageAdapter,
 	SYNC_LAST_SYNCED_KEY,
 } from "@core/index";
+import {
+	admissionStore,
+	liveWaiting,
+	WaitingListSchema,
+	waitingSigKeys,
+} from "@core/sync/admission-store";
 import type { VaultSyncPort } from "@core/sync/apply-remote";
 import { blobArrived } from "@core/sync/blob-arrivals";
 import { answerBlobStatus } from "@core/sync/blob-status";
-import { activeDevices, addDevice, mayEnroll } from "@core/sync/roster";
+import { activeDevices, mayEnroll, mergeRosters } from "@core/sync/roster";
 import { syncKeyFor } from "@core/sync/sync-keys";
 import {
 	type BlobSyncSession,
@@ -43,7 +48,7 @@ import {
 } from "@core/sync/transport/blob-sync";
 import type { MeshSession } from "@core/sync/transport/peer-session";
 import { relayOrDefault } from "@core/sync/transport/relay-url";
-import { startRosterSync, verifyRosterEnvelope } from "@core/sync/transport/roster-sync";
+import { judgeRosterEnvelope, startRosterSync } from "@core/sync/transport/roster-sync";
 import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { desktopCrypto } from "../adapters/crypto";
 import { desktopFiles } from "../adapters/files";
@@ -112,12 +117,12 @@ export const syncTargetVaultId = activeVaultId;
  * A CRDT union, so it never revokes an existing device, and idempotent with the same write from
  * the UI: the entry is identical and the merge is order-independent.
  */
-export async function addToLocalRoster(vaultId: string, device: RosterEntry): Promise<void> {
+export async function addToLocalRoster(vaultId: string, added: RosterPayload): Promise<void> {
 	const key = syncKeyFor(GROUP_KEY, vaultId);
 	const group = await desktopStorage.getMeta<GroupConfig>(key);
 	if (!group) return; // no group to add to; the invite was for a vault that has since gone
-	if (!mayEnroll(group.roster, device)) return;
-	await desktopStorage.setMeta(key, { ...group, roster: addDevice(group.roster, device) });
+	if (!added.devices.every((device) => mayEnroll(group.roster, device))) return;
+	await desktopStorage.setMeta(key, { ...group, roster: mergeRosters(group.roster, added) });
 	emit({ kind: "roster" });
 }
 
@@ -269,6 +274,7 @@ async function startRoster(): Promise<void> {
 	const groupMetaKey = syncKeyFor(GROUP_KEY, vaultId);
 	const group = await desktopStorage.getMeta<GroupConfig>(groupMetaKey);
 	if (!group?.groupKey) return; // not enrolled in a group yet
+	const admission = admissionStore(desktopStorage, (k) => syncKeyFor(k, vaultId));
 
 	const { privateKey, publicKey } = await deviceKeypair();
 	const relay = relayOrDefault(await desktopStorage.getMeta<string>(RELAY_KEY));
@@ -307,6 +313,11 @@ async function startRoster(): Promise<void> {
 			});
 			emit({ kind: "roster" });
 			await endRemovedLinks(vaultId).catch(() => {});
+		},
+		fetchAdmission: () => admission.state(),
+		pushWaiting: async (json) => {
+			await admission.addWaiting(WaitingListSchema.parse(JSON.parse(json)));
+			emit({ kind: "roster" });
 		},
 		fetchLocalPayload: async () => encodeEntriesPayload(await blobStore.readEntriesPayload()),
 		pushRemotePayload: async (json) => {
@@ -441,9 +452,11 @@ export function mailboxVaultDeps(vaultId: string): {
 	sync: VaultSyncPort;
 	readEntries(): Promise<EntriesPayload>;
 	readRoster(): Promise<RosterPayload>;
+	readWaiting(): Promise<string[]>;
 	writeRoster(roster: RosterPayload): Promise<void>;
-	verifyRoster(rosterJson: string): Promise<string | null>;
+	verifyRoster(rosterJson: string, keepWaiting: boolean): Promise<string | null>;
 } {
+	const admission = admissionStore(desktopStorage, (k) => syncKeyFor(k, vaultId));
 	const store = makeBlobStore(vaultId);
 	const groupMetaKey = syncKeyFor(GROUP_KEY, vaultId);
 	// Never an empty roster: reconciling against one would remove every other member.
@@ -464,6 +477,8 @@ export function mailboxVaultDeps(vaultId: string): {
 		}),
 		readEntries: () => store.readEntriesPayload(),
 		readRoster,
+		readWaiting: async () =>
+			waitingSigKeys(liveWaiting(await admission.waiting(), await readRoster())),
 		// Merged again into what is stored now, as P2P's roster push does.
 		async writeRoster(roster) {
 			const group = await desktopStorage.getMeta<GroupConfig>(groupMetaKey);
@@ -474,9 +489,18 @@ export function mailboxVaultDeps(vaultId: string): {
 			});
 			emit({ kind: "roster" });
 		},
-		async verifyRoster(rosterJson) {
+		async verifyRoster(rosterJson, keepWaiting) {
 			const local = await readRoster();
-			return verifyRosterEnvelope({ roster: local, wasm: desktopSyncCrypto }, rosterJson, local);
+			const judged = await judgeRosterEnvelope(
+				{ roster: local, wasm: desktopSyncCrypto, fetchAdmission: () => admission.state() },
+				rosterJson,
+				local,
+			);
+			if (keepWaiting && judged && judged.waiting.length > 0) {
+				await admission.addWaiting(judged.waiting);
+				emit({ kind: "roster" });
+			}
+			return judged?.roster ?? null;
 		},
 	};
 }

@@ -1,27 +1,16 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import {
-	Asterisk,
-	ExternalLink,
-	Fingerprint,
-	KeyRound,
-	LockKeyhole,
-	Plus,
-	ScanFace,
-} from "lucide-react";
+import { Asterisk, ExternalLink, KeyRound, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import {
-	isBiometricInterrupted,
-	isBiometricInvalidated,
-	isBiometricLockout,
-} from "../../../adapters/biometric";
+import type { BiometryType } from "../../../adapters/biometric";
 import { usePlatform } from "../../../context/PlatformContext";
 import { usePrefs } from "../../../hooks/usePrefs";
 import { useSshAgentRequests } from "../../../hooks/useSshAgentRequests";
 import { useVault } from "../../../hooks/useVault";
 import { useVaultRegistry } from "../../../hooks/useVaultRegistry";
-import { effectiveAllowPasscode, StaleBiometricCacheError } from "../../../vault/biometric-unlock";
+import { effectiveAllowPasscode } from "../../../vault/biometric-unlock";
 import { displayLabel } from "../../../vault/vault-registry";
+import { BiometryIcon } from "../../components/BiometryIcon";
 import { BrambleGlyph } from "../../components/BrambleGlyph";
 import { CryptoErrorText } from "../../components/CryptoErrorText";
 import { SshAgentRequestLine } from "../../components/SshAgentRequests";
@@ -30,7 +19,11 @@ import { PasswordField } from "../../components/ui/password-field";
 import { usePopOut } from "../../hooks/usePopOut";
 import { useWebauthnHandoff, type WebauthnHandoff } from "../../hooks/useWebauthnHandoff";
 import { useWebauthnUnlock } from "../../hooks/useWebauthnUnlock";
-import { platformKeyAutoOffered, shouldAutoPromptBiometric } from "./auto-biometric";
+import {
+	biometricFailure,
+	platformKeyAutoOffered,
+	shouldAutoPromptBiometric,
+} from "./auto-biometric";
 
 interface FormValues {
 	masterPassword: string;
@@ -198,33 +191,18 @@ export function Auth() {
 				await unlockWithBiometric(allowPasscode);
 				rearm();
 			} catch (e) {
-				// The gate itself is gone (the enrolled set changed under it), so the button is
-				// gone with it - say so even when nobody asked, like a stale cache.
-				if (isBiometricInvalidated(e)) {
-					setError("masterPassword", {
-						message: t`Your biometric enrolment changed, so this device's saved key was discarded. Unlock with your master password to set it up again.`,
-					});
-				} else if (isBiometricLockout(e)) {
-					// ...WithBiometrics has no passcode route out of a lockout, so name the way out.
-					if (!auto)
-						setError("masterPassword", {
-							message: t`Too many failed attempts. Unlock your device with its passcode first, or use your master password.`,
-						});
-					// A user cancel surfaces here too; the password form stays available below.
-				} else if (!auto || e instanceof StaleBiometricCacheError) {
-					setError("masterPassword", { message: rawError(e) });
-				} else if (isBiometricInterrupted(e)) {
-					// Nothing the user asked for should leave an error on screen; they still have
-					// the button, which reports properly. A cancel is an answer, but a gate that
-					// never opened is not: iOS pulls the prompt for a beat after the app returns
-					// to the foreground. Stay busy so the retry does not flicker the label.
-					//
-					// ONLY that one code. This used to retry on anything that was not a cancel,
-					// which meant a broken gate was asked four times in a row: on Android a cache
-					// that cannot be decrypted still passes the fingerprint check, so each attempt
-					// put the prompt up, took a touch, and failed the same way.
-					return "retry";
-				}
+				const failure = biometricFailure(e, auto);
+				// Stay busy so the retry does not flicker the label.
+				if (failure === "retry") return "retry";
+				const message =
+					failure === "invalidated"
+						? t`Your biometric enrolment changed, so this device's saved key was discarded. Unlock with your master password to set it up again.`
+						: failure === "lockout"
+							? t`Too many failed attempts. Unlock your device with its passcode first, or use your master password.`
+							: failure === "message"
+								? rawError(e)
+								: null;
+				if (message) setError("masterPassword", { message });
 			}
 			setBusy(false);
 			return "done";
@@ -355,23 +333,19 @@ export function Auth() {
 		appActive,
 		runWebauthnUnlock,
 	]);
-	// Label/icon track the enrolled modality: Face ID gets its own icon, a passcode-only
-	// device (iOS, nothing enrolled) gets the lock, everything else the fingerprint.
-	const isFaceId = biometryType === "faceId" || biometryType === "opticId";
-	const BiometricIcon =
-		biometryType === "passcode" ? LockKeyhole : isFaceId ? ScanFace : Fingerprint;
-	const biometricLabel =
-		biometryType === "faceId"
-			? t`Unlock with Face ID`
-			: biometryType === "opticId"
-				? t`Unlock with Optic ID`
-				: biometryType === "touchId"
-					? t`Unlock with Touch ID`
-					: biometryType === "windowsHello"
-						? t`Unlock with Windows Hello`
-						: biometryType === "passcode"
-							? t`Unlock with passcode`
-							: t`Unlock with biometrics`;
+	// The label tracks the enrolled modality, like the icon.
+	const biometricLabel = (
+		{
+			faceId: t`Unlock with Face ID`,
+			opticId: t`Unlock with Optic ID`,
+			touchId: t`Unlock with Touch ID`,
+			appleWatch: t`Unlock with Apple Watch`,
+			touchIdOrWatch: t`Unlock with Touch ID or Apple Watch`,
+			windowsHello: t`Unlock with Windows Hello`,
+			passcode: t`Unlock with passcode`,
+			biometric: t`Unlock with biometrics`,
+		} satisfies Record<BiometryType, string>
+	)[biometryType];
 
 	return (
 		<div className="relative h-screen overflow-y-auto bg-linear-to-br from-background via-background to-primary/5">
@@ -442,7 +416,7 @@ export function Auth() {
 										disabled={busy}
 										className="text-sm"
 									>
-										<BiometricIcon className="w-4 h-4" />
+										<BiometryIcon type={biometryType} className="w-4 h-4" />
 										{busy ? t`Verifying…` : biometricLabel}
 									</Button>
 								</div>
@@ -513,8 +487,8 @@ export function Auth() {
 								>
 									<p className="text-xs text-muted-foreground">
 										<Trans>
-											Enter your recovery code to unlock. After signing in, generate a new one in
-											Settings.
+											Enter your emergency code to unlock. Older copies call it a recovery code.
+											After signing in, generate a new one in Settings.
 										</Trans>
 									</p>
 									<input
@@ -526,7 +500,7 @@ export function Auth() {
 										autoCapitalize="characters"
 										autoComplete="off"
 										spellCheck={false}
-										aria-label={t`Recovery code`}
+										aria-label={t`Emergency code`}
 										disabled={busy}
 										className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-input-border bg-transparent focus:outline-none focus:border-primary"
 									/>
@@ -570,7 +544,7 @@ export function Auth() {
 											}}
 											className="text-xs transition-colors"
 										>
-											<Trans>Unlock with recovery code</Trans>
+											<Trans>Unlock with emergency code</Trans>
 										</Button>
 									)}
 									{recoveryAvailable && showDifferentVault && (
@@ -623,7 +597,7 @@ export function Auth() {
 								<p className="text-xs text-muted-foreground leading-relaxed">
 									<Trans>
 										Your vault stays on this device, encrypted with AES-256-GCM. Keep your master
-										password and recovery code somewhere safe.
+										password and emergency code somewhere safe.
 									</Trans>
 								</p>
 							</div>

@@ -1,12 +1,11 @@
 ---
-version: 1.40.0
+version: 1.42.0
 ---
 
-Die Prüfung auf Datenlecks umfasst jetzt alle Logins, und über das Menü jedes Eintrags können Sie ihn duplizieren oder eine Datei anhängen.
+Beim Hinzufügen eines Geräts wird jetzt Ihr Master-Passwort geprüft, bevor Daten Ihres Tresors gesendet werden.
 
-- Wenn „Passwörter auf Sicherheitslücken prüfen“ aktiviert ist, prüft Bramble jetzt alle Logins im Hintergrund, nicht nur die, die Sie öffnen, und bei jedem Login wird angezeigt, wann er zuletzt geprüft wurde.
-- Über das ⋮-Menü in der Liste können Sie einen Eintrag duplizieren oder eine Datei anhängen.
-- Ein Tresor, den Sie nicht öffnen können, kann jetzt ohne sein Passwort aus der Liste der Tresore gelöscht werden: Wählen Sie „Tresor löschen“.
-- Wenn mehr als ein gespeicherter Login der geänderte sein könnte, fragt die Update-Karte jetzt, welcher Login aktualisiert werden soll, statt einen für Sie auszuwählen.
-- „Nie für diese Seite speichern“ gilt jetzt nur noch für genau diese Website, z. B. wiki.example.com, statt für alle Websites ihrer Domain.
-- Alle zwei Wochen bittet eine Karte in der Tresorliste einmal um eine Spende. Schalten Sie sie mit „Alle zwei Wochen erinnern“ unter Einstellungen → Über → Unterstützen aus.
+- Beim Hinzufügen eines Geräts wird jetzt geprüft, ob beide Geräte Ihr Master-Passwort kennen, bevor Daten Ihres Tresors gesendet werden.
+- Ein neues Gerät synchronisiert erst, wenn Ihre anderen Geräte bestätigen, dass es mit Ihrem Master-Passwort hinzugefügt wurde. Unter „Einstellungen → Synchronisierung“ sehen Sie, welche Geräte bestätigt sind, und können ein wartendes Gerät entfernen.
+- Ein Gerät, das ohne Ihr Master-Passwort entsperrt wird, fragt einmal danach, unter „Einstellungen → Synchronisierung“, damit es neue Geräte prüfen kann.
+- Der Wiederherstellungscode heißt jetzt Notfallcode.
+- Wenn Ihr eigener Postfach-Server das Zugriffstoken nicht akzeptiert, meldet Bramble das jetzt.

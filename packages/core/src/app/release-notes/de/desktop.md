@@ -1,13 +1,12 @@
 ---
-version: 0.22.0
+version: 0.24.0
 ---
 
-Unter macOS füllt AutoFill aus, ohne nachzufragen, solange Bramble entsperrt ist, und Sie können die Tastenkombination für den Schnellzugriff ändern.
+Beim Hinzufügen eines Geräts wird jetzt Ihr Master-Passwort geprüft, bevor Daten Ihres Tresors gesendet werden, und Bramble lässt Windows nicht mehr ruckeln.
 
-- Unter macOS füllt AutoFill Logins und 2FA-Codes aus, während Bramble entsperrt ist, ohne nach Touch ID oder Ihrem Master-Passwort zu fragen.
-- Ändern oder deaktivieren Sie die Tastenkombination für den Schnellzugriff unter Einstellungen → Allgemein → „Tastenkombination für Schnellzugriff“.
-- Wenn Bramble unter Linux bereits läuft, holt ein erneutes Öffnen sein Fenster zurück.
-- Wenn „Passwörter auf Sicherheitslücken prüfen“ aktiviert ist, prüft Bramble jetzt alle Logins im Hintergrund, nicht nur die, die Sie öffnen, und bei jedem Login wird angezeigt, wann er zuletzt geprüft wurde.
-- Über das ⋮-Menü in der Liste können Sie einen Eintrag duplizieren oder eine Datei anhängen.
-- Kopien werden jetzt nach der Zeit gelöscht, die unter Einstellungen → Allgemein → „Clipboard automatisch löschen“ festgelegt ist, statt immer nach 30 Sekunden.
-- Alle zwei Wochen bittet eine Karte in der Tresorliste einmal um eine Spende. Schalten Sie sie mit „Alle zwei Wochen erinnern“ unter Einstellungen → Über → Unterstützen aus.
+- Unter Windows lässt Bramble nicht mehr den ganzen Bildschirm ruckeln, und der Schnellzugriff öffnet sich in der richtigen Größe.
+- Beim Hinzufügen eines Geräts wird jetzt geprüft, ob beide Geräte Ihr Master-Passwort kennen, bevor Daten Ihres Tresors gesendet werden.
+- Ein neues Gerät synchronisiert erst, wenn Ihre anderen Geräte bestätigen, dass es mit Ihrem Master-Passwort hinzugefügt wurde. Unter „Einstellungen → Synchronisierung“ sehen Sie, welche Geräte bestätigt sind, und können ein wartendes Gerät entfernen.
+- Ein Gerät, das ohne Ihr Master-Passwort entsperrt wird, fragt einmal danach, unter „Einstellungen → Synchronisierung“, damit es neue Geräte prüfen kann.
+- Der Wiederherstellungscode heißt jetzt Notfallcode.
+- Wenn Ihr eigener Postfach-Server das Zugriffstoken nicht akzeptiert, meldet Bramble das jetzt.

@@ -24,7 +24,8 @@ app.
 | --- | --- | --- |
 | `PORT` | `7401` | Port to listen on (the signalling relay uses 7400). |
 | `DATA_DIR` | `./data` | Where `mailbox.db` and the `bodies/` directory live. Back it up or not: everything in it is in transit, and the apps hold the real copies. |
-| `MAILBOX_TOKEN` | unset | When set (at least 16 of `A-Z a-z 0-9 _ -`), every `/v1` request must carry it, which makes the mailbox private to whoever has the token. `/health` stays open. |
+| `MAILBOX_TOKEN` | unset | When set (at least 16 of `A-Z a-z 0-9 _ -`), every `/v1` request must carry it, which makes the mailbox private to whoever has the token. A request without it gets `403 token_required`, which the app shows as "The server didn't accept the access token". `/health` stays open. |
+| `MAILBOX_TOKEN_FILE` | unset | A file holding `MAILBOX_TOKEN` instead (one final newline is ignored), so the token stays out of the environment and the service file. Set one or the other, not both. Read once at start: restart to change it. |
 | `RETENTION_MAX_DAYS` | `365` | The longest anything is held for a device that never collects it. Clients can ask for less, never more. |
 | `QUOTA_BYTES` | unset | The most one mailbox may hold at once. Unset means no limit. |
 
@@ -32,9 +33,73 @@ An invalid value stops the server before it listens, naming the variable (never 
 The server logs its listening line and errors only: no requests, no addresses. An unexpected
 error is logged as the database's own message, never with the request.
 
+With systemd, keep the token itself out of `Environment=` lines: NixOS, for one, writes unit
+files to the world-readable Nix store. Point `MAILBOX_TOKEN_FILE` at a file only the service's
+user can read, as sops-nix and agenix make with their owner set:
+
+```ini
+[Service]
+Environment=MAILBOX_TOKEN_FILE=/run/secrets/mailbox-token
+```
+
+Or, on systemd 248 or later, let systemd hand over a file only root can read:
+
+```ini
+[Service]
+LoadCredential=mailbox-token:/etc/bramble/mailbox-token
+Environment=MAILBOX_TOKEN_FILE=/run/credentials/bramble-mailbox.service/mailbox-token
+```
+
+Write the path out with your unit's name rather than `%d`. A systemd older than 248 ignores both
+`LoadCredential=` and `%d`, and the mailbox would start with no token at all; with the path
+written out, it finds no file and refuses to start.
+
+### Docker
+
+The image is built from the repository root, because the server shares the sync protocol with the
+apps:
+
+```sh
+docker build -f services/mailbox/Dockerfile -t bramble-mailbox .
+docker run -d -p 7401:7401 -v bramble-mailbox:/data bramble-mailbox
+```
+
+It needs BuildKit, Docker's default builder: the legacy one ignores `Dockerfile.dockerignore` and
+sends the whole repository. The server runs as the unprivileged `node` user, uid 1000, with
+`DATA_DIR=/data`, and reports its health from `/health`. A named volume gets the right owner by
+itself; a bind-mounted data directory must be writable by uid 1000 (`chown 1000:1000`), or the
+server stops at start with "Can't write to DATA_DIR".
+
+For a private mailbox, mount the token as a file, as Docker and Compose secrets do. Compose mounts
+a file secret with its owner and mode from the host, so the file must be readable by uid 1000 too,
+or the server stops with "Unreadable MAILBOX_TOKEN_FILE (EACCES)":
+
+```yaml
+services:
+  mailbox:
+    image: bramble-mailbox
+    ports: ["7401:7401"]
+    volumes: ["mailbox:/data"]
+    environment:
+      MAILBOX_TOKEN_FILE: /run/secrets/mailbox_token
+    secrets: [mailbox_token]
+secrets:
+  mailbox_token:
+    file: ./mailbox_token.txt
+volumes:
+  mailbox:
+```
+
 For devices off your network, put it behind a TLS reverse proxy and give the app
 `https://<host>`. The token goes in the app's mailbox settings, never in the URL, so it cannot end
 up in a proxy's access log.
+
+The app keeps the address and token as one synced setting of the vault, so every device in the vault
+gets both from whichever device set them, and a removed device keeps them. To shut a removed device
+out of the server, change the token. Change it in the app first: the app's last round with the old
+token hands the new one to devices that only meet through the mailbox. Once each device has synced,
+change it here and restart. If you change it here first, those devices can't reach the server until
+they sync with another device directly or someone enters the new token on them.
 
 ## Hosted (Cloudflare)
 

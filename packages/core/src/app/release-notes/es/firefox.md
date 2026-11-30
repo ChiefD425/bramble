@@ -1,12 +1,11 @@
 ---
-version: 1.40.0
+version: 1.42.0
 ---
 
-Las comprobaciones de filtraciones ahora cubren todos los inicios de sesión, y el menú de cada elemento permite duplicarlo o adjuntarle un archivo.
+Al añadir un dispositivo, ahora se comprueba su contraseña maestra antes de enviar ningún dato de su bóveda.
 
-- Con «Comprobar contraseñas por filtraciones» activado, Bramble ahora comprueba todos los inicios de sesión en segundo plano, no solo los que abre, y cada inicio de sesión muestra cuándo se comprobó por última vez.
-- Duplique un elemento o adjúntele un archivo desde su menú ⋮ en la lista.
-- Una bóveda que no puede abrir ahora se puede eliminar de la lista de bóvedas sin su contraseña: elija «Eliminar una caja fuerte».
-- Si hay más de un inicio de sesión guardado que podría ser el que usted cambió, la tarjeta de actualización ahora le pregunta cuál desea actualizar en lugar de elegir uno por usted.
-- «Nunca para este sitio» ahora silencia solo ese sitio, como wiki.example.com, en lugar de todos los sitios de su dominio.
-- Cada dos semanas, una tarjeta en la lista de la bóveda pide una vez una donación. Desactívela con «Recordármelo cada dos semanas» en Configuración → Acerca de → Apoyar.
+- Al añadir un dispositivo, ahora se comprueba que ambos conocen su contraseña maestra antes de enviar ningún dato de su bóveda.
+- Un dispositivo nuevo solo se sincroniza cuando sus otros dispositivos confirman que se añadió con su contraseña maestra. Configuración → Sincronización muestra qué dispositivos están confirmados y le permite eliminar uno que está en espera.
+- Un dispositivo que se desbloquea sin su contraseña maestra la pide una vez, en Configuración → Sincronización, para poder comprobar los dispositivos nuevos.
+- El código de recuperación ahora se llama código de emergencia.
+- Cuando su propio servidor de buzón no acepta el token de acceso, Bramble ahora lo indica.

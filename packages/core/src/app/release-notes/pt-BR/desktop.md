@@ -1,13 +1,12 @@
 ---
-version: 0.22.0
+version: 0.24.0
 ---
 
-No macOS, o AutoFill preenche sem solicitar confirmação enquanto o Bramble está desbloqueado, e você pode alterar o atalho do Acesso rápido.
+Adicionar um dispositivo agora verifica sua senha mestra antes de enviar qualquer dado do seu cofre, e o Bramble não causa mais travamentos no Windows.
 
-- No macOS, o AutoFill preenche logins e códigos 2FA enquanto o Bramble está desbloqueado, sem solicitar Touch ID nem a sua Senha Mestra.
-- Altere o atalho do Acesso rápido ou desative-o em Configurações → Geral → Atalho do Acesso rápido.
-- No Linux, abrir o Bramble enquanto ele já está em execução traz de volta a janela dele.
-- Com a opção Verificar senhas por violações ativada, o Bramble agora verifica todos os logins em segundo plano, não apenas os que você abre, e cada login mostra quando foi verificado pela última vez.
-- Duplique um item ou anexe um arquivo a ele pelo menu ⋮ na lista.
-- As cópias agora são apagadas após o tempo definido em Configurações → Geral → Limpar automaticamente a área de transferência, em vez de sempre após 30 segundos.
-- A cada duas semanas, um cartão na lista de cofres pede uma doação uma vez. Desative-o com Lembrar-me a cada duas semanas em Configurações → Sobre → Suporte.
+- No Windows, o Bramble não faz mais a tela inteira travar enquanto está em execução, e o Acesso rápido abre no tamanho certo.
+- Adicionar um dispositivo agora verifica se os dois dispositivos conhecem sua senha mestra antes de enviar qualquer dado do seu cofre.
+- Um novo dispositivo só sincroniza depois que seus outros dispositivos confirmam que ele foi adicionado com sua senha mestra. Configurações → Sincronização mostra quais dispositivos estão confirmados, e você pode remover um que esteja aguardando.
+- Um dispositivo que é desbloqueado sem sua senha mestra a pede uma vez, em Configurações → Sincronização, para poder verificar novos dispositivos.
+- O código de recuperação agora se chama código de emergência.
+- Quando seu próprio servidor de caixa de correio não aceita o token de acesso, o Bramble agora informa isso.

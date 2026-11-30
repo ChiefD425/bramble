@@ -7,6 +7,7 @@
 // CRYPTO_* family is out of scope here. See docs/p2p-sync.md.
 
 import { EntriesPayloadSchema, RosterEntrySchema, RosterPayloadSchema } from "@core/sync";
+import { AdmissionRecordSchema } from "@core/sync/admission";
 import { z } from "zod";
 
 /** background -> offscreen: start the continuous roster-sync host. */
@@ -56,9 +57,7 @@ export const EnrollInviteMsgSchema = z.object({
 	// The inviter's admission material so the HOST can admission-sign the joiner and add it to the
 	// local roster itself (reliable on Firefox, where the popup can be gone when enrollment finishes).
 	// See offscreen-core `addEnrolledToLocalRoster` and docs/multiple-vaults.md.
-	admission: z
-		.object({ password: z.string(), saltB64: z.string(), adminId: z.string() })
-		.optional(),
+	admission: z.object({ password: z.string(), saltB64: z.string(), ownKey: z.string() }).optional(),
 });
 export type EnrollInviteMsg = z.infer<typeof EnrollInviteMsgSchema>;
 
@@ -72,6 +71,8 @@ export const EnrollJoinMsgSchema = z.object({
 	devicePrivB64: z.string(),
 	inviterPub: z.string(),
 	ownEntry: RosterEntrySchema,
+	/** Its group admission record, proof it knows the master password. */
+	ownRecord: AdmissionRecordSchema.optional(),
 	password: z.string().optional(),
 	/** The invite came from the desktop app over the link: join over the link's enroll room. */
 	viaLink: z.boolean().optional(),
@@ -83,6 +84,9 @@ export type ApplyRemoteMsg = z.infer<typeof ApplyRemoteMsgSchema>;
 
 /** offscreen -> background: a peer's roster (JSON) to merge locally (revocations propagate). */
 export const ApplyRosterMsgSchema = z.object({ vaultId: z.string(), rosterJson: z.string() });
+
+/** offscreen -> background (SYNC_PUSH_WAITING): new devices a vault's session could not let in yet. */
+export const PushWaitingMsgSchema = z.object({ vaultId: z.string(), waitingJson: z.string() });
 
 /** offscreen -> background: which vault a pinned sync callback is for. */
 export const SyncVaultMsgSchema = z.object({ vaultId: z.string() });
@@ -116,6 +120,8 @@ export const SigVerifyHostMsgSchema = z.object({
 export const RosterVerifyHostMsgSchema = z.object({
 	rosterJson: z.string(),
 	localJson: z.string(),
+	/** This device's group admission state, JSON, or null when it has no key yet. */
+	admissionJson: z.string().nullable().default(null),
 });
 
 /** shell -> background (SYNC_ADMISSION_PUBKEY) / background -> offscreen (SYNC_ROSTER_ADMISSION_PUBKEY):

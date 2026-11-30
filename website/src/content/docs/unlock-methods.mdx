@@ -1,6 +1,6 @@
 ---
 title: Ways to unlock your vault
-description: Your master password works everywhere. Face ID, Touch ID, Windows Hello and security keys make unlocking faster, and a recovery code gets you back in.
+description: Your master password works everywhere. Face ID, Touch ID, Windows Hello and security keys make unlocking faster, and the code you saved at setup gets you back in.
 section: unlock
 kind: guide
 order: 1
@@ -14,6 +14,11 @@ keywords:
   - Touch ID
   - fingerprint
   - Windows Hello
+  - Apple Watch
+  - unlock with Apple Watch
+  - Touch ID or Apple Watch
+  - Mac mini
+  - no Touch ID keyboard
   - passcode
   - security key
   - YubiKey
@@ -21,6 +26,7 @@ keywords:
   - passkey unlock
   - Tap to unlock
   - recovery code
+  - emergency code
   - forgot master password
   - lost master password
   - reset master password
@@ -31,6 +37,7 @@ keywords:
   - Allow passcode fallback
   - Unlock on open
   - Unlock with recovery code
+  - Unlock with emergency code
   - auto-lock
   - autolock
   - Auto-lock timeout
@@ -40,10 +47,10 @@ keywords:
   - unlock with my face
   - Face ID stopped working
   - Touch ID not working
-updatedDate: 2026-11-08
+updatedDate: 2026-11-29
 ---
 
-Every vault has a master password, and it unlocks your vault on any device. Each device can add a faster way in, and a recovery code gets you back in if you forget the password.
+Every vault has a master password, and it unlocks your vault on any device. Each device can add a faster way in, and <Since commit="c579d420">an emergency code</Since><Until commit="c579d420">a recovery code</Until> gets you back in if you forget the password.
 
 ## At a glance
 
@@ -51,9 +58,9 @@ Every vault has a master password, and it unlocks your vault on any device. Each
 | --- | --- | --- | --- |
 | Master password | Yes | Yes | Yes |
 | Face ID, Touch ID or fingerprint | No | Yes | No |
-| Touch ID or Windows Hello | Mac, Windows | No | Mac |
+| Touch ID or Windows Hello | Mac, Windows | No | Mac<Since commit="aa09fc41" on="desktop">, also with an Apple Watch</Since> |
 | Security key | Chromium browsers | No | No |
-| Recovery code | Yes | Yes | Yes |
+| <Since commit="c579d420">Emergency code</Since><Until commit="c579d420">Recovery code</Until> | Yes | Yes | Yes |
 
 All of them are under **Settings → Security**, and each is set up on one device at a time.
 
@@ -91,9 +98,13 @@ Turn on **Unlock on open** to get the prompt as soon as Bramble opens.
 ### In the desktop app
 
 1. Unlock with your master password.
-2. Open **Settings → Security** and turn on **Touch ID**.
+2. Open **Settings → Security** and turn on **Touch ID**<Since commit="aa09fc41" on="desktop">. On a Mac without Touch ID it's called **Apple Watch**, and **Touch ID or Apple Watch** where both can unlock it</Since>.
 
 It works on that computer only.
+
+<Since commit="aa09fc41" on="desktop">
+To use your Apple Watch, turn it on in your Mac's System Settings first, under **Apple Watch**. See Apple's [Unlock your Mac and approve requests with Apple Watch](https://support.apple.com/guide/mac-help/unlock-your-mac-with-apple-watch-mchl4f800a42/mac). When Bramble asks, double-click the side button on your watch. Set up Touch ID before this update and your watch isn't asked? Turn **Touch ID** off and on again.
+</Since>
 
 - **Allow passcode fallback** lets your Mac's login password unlock your vault too. It's off by default.
 - Linux has no secure equivalent, so the desktop app on Linux unlocks with your master password.
@@ -109,28 +120,28 @@ Name each key so you can tell them apart later. Add a second key as a spare.
 
 ### Unlock with a key only
 
-Once a key is under **Tap to unlock**, you can turn off **Require master password to unlock**. Your key and recovery code are then the only ways in.
+Once a key is under **Tap to unlock**, you can turn off **Require master password to unlock**. Your key and <Since commit="c579d420">emergency code</Since><Until commit="c579d420">recovery code</Until> are then the only ways in.
 
 <Callout type="warning" title="Things that still need a master password">
 Adding a device, connecting a browser and restoring a backup all need a master password. Turn it back on before you do any of them.
 </Callout>
 
-## Recovery code
+## Emergency code (recovery code)
 
-A recovery code gets you into your vault if you forget your master password. It looks like `XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX`.
+<Since commit="c579d420">An emergency code</Since><Until commit="c579d420">A recovery code</Until> gets you into your vault if you forget your master password. It looks like `XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX`.
 
 - Bramble shows you one when you create a vault. Write it down and keep it somewhere safe, away from your devices.
-- No code yet, or lost it? Open **Settings → Security** and choose **Generate** or **Reset** next to **Recovery code**. Resetting replaces the code on that device only. Your other devices still accept the old one, so reset it on each of them.
+- No code yet, or lost it? Open **Settings → Security** and choose **Generate** or **Reset** next to <Since commit="c579d420">**Emergency code**</Since><Until commit="c579d420">**Recovery code**</Until>. Resetting replaces the code on that device only. Your other devices still accept the old one, so reset it on each of them.
 
 ### Forgot your master password?
 
-1. On the unlock screen, choose **Unlock with recovery code** and enter your code.
-2. Bramble opens **Settings → Security**. Next to **Change your master password**, choose **Change**, enter your recovery code again and set a new master password.
+1. On the unlock screen, choose <Since commit="c579d420">**Unlock with emergency code**</Since><Until commit="c579d420">**Unlock with recovery code**</Until> and enter your code.
+2. Bramble opens **Settings → Security**. Next to **Change your master password**, choose **Change**, enter your <Since commit="c579d420">emergency code</Since><Until commit="c579d420">recovery code</Until> again and set a new master password.
 3. Your code keeps working. Reset it if anyone else could have seen it.
 
-The new master password is set on that device only. Do the same on your other devices.
+The new master password is set on that device only. Do the same on your other devices.<Since commit="8a1748ff"> Until you do, devices you add from this one [wait on the others](/docs/device-waiting-to-sync).</Since>
 
-If you lose your master password, your recovery code and your keys, nobody can open your vault, not even us.
+If you lose your master password, your <Since commit="c579d420">emergency code</Since><Until commit="c579d420">recovery code</Until> and your keys, nobody can open your vault, not even us.
 
 ## When your vault locks
 

@@ -24,10 +24,17 @@ import {
 	type SyncEvent,
 	type WireRecoverySlot,
 } from "@core/index";
+import type { AdmissionRecord } from "@core/sync/admission";
+import {
+	admissionStore,
+	liveWaiting,
+	WaitingListSchema,
+	waitingSigKeys,
+} from "@core/sync/admission-store";
 import type { VaultSyncPort } from "@core/sync/apply-remote";
 import { blobArrived } from "@core/sync/blob-arrivals";
 import { answerBlobStatus } from "@core/sync/blob-status";
-import { addDevice, admitEntry, mayEnroll, RosterEntrySchema } from "@core/sync/roster";
+import { mayEnroll, mergeRosters } from "@core/sync/roster";
 import { syncKeyFor, vaultSyncGroups } from "@core/sync/sync-keys";
 import {
 	type BlobSyncSession,
@@ -35,9 +42,14 @@ import {
 	wantedFromPayload,
 } from "@core/sync/transport/blob-sync";
 import { startEnroll } from "@core/sync/transport/enroll-host";
+import {
+	type InviteAdmission,
+	inviterJudge,
+	joinerRoster,
+} from "@core/sync/transport/enroll-judge";
 import type { MeshSession } from "@core/sync/transport/peer-session";
 import { relayOrDefault } from "@core/sync/transport/relay-url";
-import { startRosterSync, verifyRosterEnvelope } from "@core/sync/transport/roster-sync";
+import { judgeRosterEnvelope, startRosterSync } from "@core/sync/transport/roster-sync";
 import { parseRegistry, VAULT_REGISTRY_KEY } from "@core/vault/vault-registry";
 import { mobileCrypto } from "../adapters/crypto";
 import { mobileFiles } from "../adapters/files";
@@ -289,11 +301,14 @@ export async function startEnrollInvite(opts: {
 	settleApproval(false); // a new invite supersedes any prompt left over from the last one
 	session = await startEnroll("inviter", {
 		vekB64,
-		admit: admission
-			? (entry) =>
-					admitEntry(entry, admission.adminId, (message) =>
-						syncAdmissionSign(admission.password, admission.saltB64, message),
-					)
+		admission,
+		judge: admission
+			? inviterJudge(
+					admission,
+					opts.roster,
+					async (key, message, sig) => Boolean(await wasm.roster_verify?.(key, message, sig)),
+					syncAdmissionSign,
+				)
 			: undefined,
 		devicePubB64: publicKey,
 		// Park the transfer on the user's answer: authenticated is not the same as authorized.
@@ -335,11 +350,7 @@ export async function startEnrollInvite(opts: {
 }
 
 /** The inviter's material for admitting a joiner: a re-entered password and who is admitting. */
-interface Admission {
-	password: string;
-	saltB64: string;
-	adminId: string;
-}
+type Admission = InviteAdmission;
 
 /**
  * Add a freshly joined device, already admission-signed by `admit` if it could be, to this vault's
@@ -348,11 +359,12 @@ interface Admission {
  */
 async function addJoiner(vaultId: string, entryJson: string): Promise<void> {
 	try {
-		const entry = RosterEntrySchema.parse(JSON.parse(entryJson));
+		const added = joinerRoster(entryJson);
+		if (!added) throw new Error("not a device introduction");
 		const key = syncKeyFor(GROUP_KEY, vaultId);
 		const group = await mobileStorage.getMeta<GroupConfig>(key);
-		if (!group || !mayEnroll(group.roster, entry)) return;
-		await mobileStorage.setMeta(key, { ...group, roster: addDevice(group.roster, entry) });
+		if (!group || !added.devices.every((d) => mayEnroll(group.roster, d))) return;
+		await mobileStorage.setMeta(key, { ...group, roster: mergeRosters(group.roster, added) });
 		emit({ kind: "roster" });
 	} catch (e) {
 		report(`sync: could not add the new device to the roster (${(e as Error).message})`);
@@ -366,6 +378,7 @@ export async function startEnrollJoin(opts: {
 	psk: string;
 	inviterPub: string;
 	ownEntry: RosterEntry;
+	ownRecord?: AdmissionRecord;
 	password?: string;
 }): Promise<void> {
 	const wasm = await loadSyncCrypto();
@@ -378,6 +391,7 @@ export async function startEnrollJoin(opts: {
 		psk: opts.psk,
 		inviterPub: opts.inviterPub,
 		ownEntry: opts.ownEntry,
+		ownRecord: opts.ownRecord,
 		password: opts.password,
 		devicePrivB64: privateKey,
 		wasm,
@@ -490,6 +504,7 @@ async function startRoster(): Promise<void> {
 	const groupMetaKey = syncKeyFor(GROUP_KEY, vaultId);
 	const group = await mobileStorage.getMeta<GroupConfig>(groupMetaKey);
 	if (!group?.groupKey) return; // not enrolled in a group yet
+	const admission = admissionStore(mobileStorage, (k) => syncKeyFor(k, vaultId));
 	const { privateKey, publicKey } = await deviceKeypair();
 	const relay = relayOrDefault(await mobileStorage.getMeta<string>(RELAY_KEY));
 	const iceUrl = (await mobileStorage.getMeta<string>(ICE_KEY)) ?? "";
@@ -524,6 +539,11 @@ async function startRoster(): Promise<void> {
 				...g,
 				roster: mergeRemoteRoster(g.roster, decodeRoster(rosterJson)),
 			});
+			emit({ kind: "roster" });
+		},
+		fetchAdmission: () => admission.state(),
+		pushWaiting: async (json) => {
+			await admission.addWaiting(WaitingListSchema.parse(JSON.parse(json)));
 			emit({ kind: "roster" });
 		},
 		fetchLocalPayload: async () => encodeEntriesPayload(await blobStore.readEntriesPayload()),
@@ -641,11 +661,13 @@ export function mailboxVaultDeps(vaultId: string): {
 	sync: VaultSyncPort;
 	readEntries(): Promise<EntriesPayload>;
 	readRoster(): Promise<RosterPayload>;
+	readWaiting(): Promise<string[]>;
 	writeRoster(roster: RosterPayload): Promise<void>;
-	verifyRoster(rosterJson: string): Promise<string | null>;
+	verifyRoster(rosterJson: string, keepWaiting: boolean): Promise<string | null>;
 } {
 	const store = makeBlobStore(vaultId);
 	const groupMetaKey = syncKeyFor(GROUP_KEY, vaultId);
+	const admission = admissionStore(mobileStorage, (k) => syncKeyFor(k, vaultId));
 	// Never an empty roster: reconciling against one would remove every other member.
 	const readRoster = async () => {
 		const group = await mobileStorage.getMeta<GroupConfig>(groupMetaKey);
@@ -664,6 +686,8 @@ export function mailboxVaultDeps(vaultId: string): {
 		}),
 		readEntries: () => store.readEntriesPayload(),
 		readRoster,
+		readWaiting: async () =>
+			waitingSigKeys(liveWaiting(await admission.waiting(), await readRoster())),
 		// Merged again into what is stored now, as P2P's roster push does.
 		async writeRoster(roster) {
 			const group = await mobileStorage.getMeta<GroupConfig>(groupMetaKey);
@@ -674,13 +698,18 @@ export function mailboxVaultDeps(vaultId: string): {
 			});
 			emit({ kind: "roster" });
 		},
-		async verifyRoster(rosterJson) {
+		async verifyRoster(rosterJson, keepWaiting) {
 			const local = await readRoster();
-			return verifyRosterEnvelope(
-				{ roster: local, wasm: await loadSyncCrypto() },
+			const judged = await judgeRosterEnvelope(
+				{ roster: local, wasm: await loadSyncCrypto(), fetchAdmission: () => admission.state() },
 				rosterJson,
 				local,
 			);
+			if (keepWaiting && judged && judged.waiting.length > 0) {
+				await admission.addWaiting(judged.waiting);
+				emit({ kind: "roster" });
+			}
+			return judged?.roster ?? null;
 		},
 	};
 }

@@ -64,6 +64,10 @@ describe("desktopBiometric", () => {
 		const err = await desktopBiometric.unlock("v1", false).catch((e: unknown) => e);
 		expect(isBiometricCancel(err)).toBe(true);
 		expect(h.unlocked).toBe(0);
+		// Tauri rejects with the plain object; the unlock screen prints an Error's message and
+		// anything else as "[object Object]".
+		expect(err).toBeInstanceOf(Error);
+		expect((err as Error).message).toBe("Cancelled");
 	});
 
 	it("names the modality Rust reports, and hides the feature when it can't be reached", async () => {
@@ -74,6 +78,10 @@ describe("desktopBiometric", () => {
 		};
 		expect(await desktopBiometric.biometryType?.()).toBe("touchId");
 		expect(await desktopBiometric.isAvailable()).toBe(true);
+		for (const type of ["appleWatch", "touchIdOrWatch", "windowsHello"]) {
+			h.replies.biometric_status = { available: true, biometryType: type, biometryEnrolled: true };
+			expect(await desktopBiometric.biometryType?.()).toBe(type);
+		}
 		h.rejects.biometric_status = new Error("no such command");
 		expect(await desktopBiometric.isAvailable()).toBe(false);
 		expect(await desktopBiometric.biometryType?.()).toBe("biometric");

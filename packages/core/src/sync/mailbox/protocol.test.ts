@@ -127,7 +127,10 @@ describe("InboxResponseSchema", () => {
 			uploader: key,
 			createdAt: 0,
 		})),
-		wanted: Array.from({ length: n }, (_, i) => i.toString(16).padStart(64, "0")),
+		wanted: Array.from({ length: n }, (_, i) => ({
+			hash: i.toString(16).padStart(64, "0"),
+			by: [key],
+		})),
 		wantedMore: false,
 		markers: Array.from({ length: n }, (_, i) => ({
 			id: i + 1,
@@ -144,6 +147,12 @@ describe("InboxResponseSchema", () => {
 
 	it("an honest server's full page still parses", () => {
 		expect(InboxResponseSchema.safeParse(page(INBOX_PAGE)).success).toBe(true);
+	});
+
+	it("a want cleared while the server built the page still parses", () => {
+		// The wanter's row went between the server's two queries: the hash comes back wanted by nobody.
+		const racy = { ...page(1), wanted: [{ hash: "0".repeat(64), by: [] }] };
+		expect(InboxResponseSchema.safeParse(racy).success).toBe(true);
 	});
 
 	it("an inbox list longer than INBOX_PAGE is refused", () => {

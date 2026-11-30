@@ -1,12 +1,11 @@
 ---
-version: 0.34.0
+version: 0.36.0
 ---
 
-Autofill kann beim Ausfüllen den 2FA-Code eines Logins kopieren und bleibt entsperrt, wenn die App sich automatisch sperrt.
+Beim Hinzufügen eines Geräts wird jetzt Ihr Master-Passwort geprüft, bevor Daten Ihres Tresors gesendet werden.
 
-- Aktivieren Sie „2FA-Codes beim Ausfüllen kopieren“ unter Einstellungen → Allgemein, um den 2FA-Code eines Logins zu kopieren, während Autofill ihn ausfüllt, bereit zum Einfügen auf der nächsten Seite.
-- Die automatische Sperre der App sperrt Autofill nicht mehr; Autofill hat einen eigenen Timer und startet ihn bei jedem Ausfüllen neu.
-- Wenn „Passwörter auf Sicherheitslücken prüfen“ aktiviert ist, prüft Bramble jetzt alle Logins im Hintergrund, nicht nur die, die Sie öffnen, und bei jedem Login wird angezeigt, wann er zuletzt geprüft wurde.
-- Über das ⋮-Menü in der Liste können Sie einen Eintrag duplizieren oder eine Datei anhängen.
-- Kopien werden jetzt nach der Zeit gelöscht, die unter Einstellungen → Allgemein → „Clipboard automatisch löschen“ festgelegt ist, statt immer nach 30 Sekunden.
-- Alle zwei Wochen bittet eine Karte in der Tresorliste einmal um eine Spende. Schalten Sie sie mit „Alle zwei Wochen erinnern“ unter Einstellungen → Über → Unterstützen aus.
+- Beim Hinzufügen eines Geräts wird jetzt geprüft, ob beide Geräte Ihr Master-Passwort kennen, bevor Daten Ihres Tresors gesendet werden.
+- Ein neues Gerät synchronisiert erst, wenn Ihre anderen Geräte bestätigen, dass es mit Ihrem Master-Passwort hinzugefügt wurde. Unter „Einstellungen → Synchronisierung“ sehen Sie, welche Geräte bestätigt sind, und können ein wartendes Gerät entfernen.
+- Ein Gerät, das ohne Ihr Master-Passwort entsperrt wird, fragt einmal danach, unter „Einstellungen → Synchronisierung“, damit es neue Geräte prüfen kann.
+- Der Wiederherstellungscode heißt jetzt Notfallcode.
+- Wenn Ihr eigener Postfach-Server das Zugriffstoken nicht akzeptiert, meldet Bramble das jetzt.

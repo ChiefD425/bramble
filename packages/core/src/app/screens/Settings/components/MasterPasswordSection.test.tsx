@@ -17,6 +17,9 @@ const h = vi.hoisted(() => ({
 	verifiedPasswords: [] as string[],
 	verifiedCodes: [] as string[],
 	changed: [] as string[],
+	/** The current password each change was handed (undefined for a recovery-code change). */
+	currents: [] as (string | undefined)[],
+	othersOnOldPassword: false,
 	webauthnKeys: [] as object[],
 	inSyncGroup: false,
 }));
@@ -35,7 +38,11 @@ vi.mock("../../../../hooks/useVault", () => ({
 			h.verifiedCodes.push(c);
 			return c === "RECOVERY";
 		},
-		changeMasterPassword: async (p: string) => void h.changed.push(p),
+		changeMasterPassword: async (p: string, current?: string) => {
+			h.changed.push(p);
+			h.currents.push(current);
+			return { othersOnOldPassword: h.othersOnOldPassword };
+		},
 		setMasterPassword: async () => {},
 		disableMasterPassword: async () => {},
 	}),
@@ -80,6 +87,8 @@ beforeEach(() => {
 	h.verifiedPasswords = [];
 	h.verifiedCodes = [];
 	h.changed = [];
+	h.currents = [];
+	h.othersOnOldPassword = false;
 	h.webauthnKeys = [];
 	h.inSyncGroup = false;
 });
@@ -94,7 +103,7 @@ describe("MasterPasswordSection after a recovery-code unlock", () => {
 	it("asks for the recovery code, changes the password, then suggests a new code", async () => {
 		mount();
 		fireEvent.click(screen.getByRole("button", { name: "Change" }));
-		expect(screen.getByLabelText("Current recovery code")).toBeTruthy();
+		expect(screen.getByLabelText("Current emergency code")).toBeTruthy();
 
 		await submitChange("RECOVERY");
 
@@ -109,7 +118,7 @@ describe("MasterPasswordSection after a recovery-code unlock", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Change" }));
 		await submitChange("WRONG");
 
-		await screen.findByText("Recovery code is incorrect");
+		await screen.findByText("Emergency code is incorrect");
 		expect(h.changed).toEqual([]);
 		expect(h.highlights).toEqual([]);
 	});
@@ -117,7 +126,28 @@ describe("MasterPasswordSection after a recovery-code unlock", () => {
 	it("explains the highlight it lands on", () => {
 		h.highlight = "master-password";
 		mount();
-		expect(screen.getByText(/you unlocked with your recovery code/i)).toBeTruthy();
+		expect(screen.getByText(/you unlocked with your emergency code/i)).toBeTruthy();
+	});
+});
+
+describe("MasterPasswordSection and the sync group", () => {
+	it("passes the current password through when changing it", async () => {
+		mount();
+		fireEvent.click(screen.getByRole("button", { name: "Change" }));
+		await submitChange("old-password");
+		await waitFor(() => expect(h.currents).toEqual(["old-password"]));
+	});
+
+	it("after a recovery-code change, says the other devices still use the old password", async () => {
+		h.unlockedWithRecoveryCode = true;
+		h.othersOnOldPassword = true;
+		mount();
+		fireEvent.click(screen.getByRole("button", { name: "Change" }));
+		await submitChange("RECOVERY");
+		await waitFor(() => expect(h.currents).toEqual([undefined]));
+		await screen.findByText(
+			"Your other devices still use the old master password. Change it there too.",
+		);
 	});
 });
 
@@ -139,8 +169,8 @@ describe("MasterPasswordSection in a password session", () => {
 	it("can switch to the recovery code, which then suggests rotating it", async () => {
 		mount();
 		fireEvent.click(screen.getByRole("button", { name: "Change" }));
-		fireEvent.click(screen.getByRole("button", { name: "Use your recovery code instead" }));
-		expect(screen.getByLabelText("Current recovery code")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Use your emergency code instead" }));
+		expect(screen.getByLabelText("Current emergency code")).toBeTruthy();
 
 		await submitChange("RECOVERY");
 

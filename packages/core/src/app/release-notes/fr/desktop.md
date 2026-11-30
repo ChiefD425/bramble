@@ -1,13 +1,12 @@
 ---
-version: 0.22.0
+version: 0.24.0
 ---
 
-Sur macOS, AutoFill remplit sans rien demander lorsque Bramble est déverrouillé, et vous pouvez modifier le raccourci d’Accès rapide.
+L’ajout d’un appareil vérifie désormais votre mot de passe maître avant l’envoi de toute donnée de votre coffre, et Bramble ne fait plus saccader Windows.
 
-- Sur macOS, AutoFill remplit les identifiants et les codes 2FA lorsque Bramble est déverrouillé, sans demander Touch ID ni votre mot de passe maître.
-- Modifiez le raccourci d’Accès rapide ou désactivez-le dans Paramètres → Général → « Raccourci d’Accès rapide ».
-- Sur Linux, ouvrir Bramble alors qu’il est déjà en cours d’exécution fait réapparaître sa fenêtre.
-- Avec « Vérifier les mots de passe pour des violations » activé, Bramble vérifie désormais tous les identifiants en arrière-plan, pas seulement ceux que vous ouvrez, et chaque identifiant indique quand il a été vérifié pour la dernière fois.
-- Dupliquez un élément ou joignez-y un fichier depuis son menu ⋮ dans la liste.
-- Les copies sont désormais effacées après le délai défini dans Paramètres → Général → « Auto-effacement du presse-papiers », et non plus systématiquement après 30 secondes.
-- Toutes les deux semaines, une carte sur la liste des coffres demande une fois un don. Désactivez-la avec « Me le rappeler toutes les deux semaines » dans Paramètres → À propos → Soutien.
+- Sous Windows, Bramble ne fait plus saccader tout l’écran pendant son exécution, et Accès rapide s’ouvre à la bonne taille.
+- L’ajout d’un appareil vérifie désormais que les deux appareils connaissent votre mot de passe maître avant l’envoi de toute donnée de votre coffre.
+- Un nouvel appareil ne se synchronise qu’une fois que vos autres appareils ont confirmé qu’il a été ajouté avec votre mot de passe maître. Paramètres → Synchronisation indique quels appareils sont confirmés, et vous pouvez supprimer un appareil en attente.
+- Un appareil qui se déverrouille sans votre mot de passe maître le demande une fois, dans Paramètres → Synchronisation, afin de pouvoir vérifier les nouveaux appareils.
+- Le code de récupération s’appelle désormais le code d’urgence.
+- Lorsque votre propre serveur de boîte aux lettres n’accepte pas le jeton d’accès, Bramble l’indique désormais.

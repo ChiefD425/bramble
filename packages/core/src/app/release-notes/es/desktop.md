@@ -1,13 +1,12 @@
 ---
-version: 0.22.0
+version: 0.24.0
 ---
 
-En macOS, Autorrelleno rellena sin preguntar mientras Bramble está desbloqueado, y se puede cambiar el atajo de Acceso rápido.
+Al añadir un dispositivo, ahora se comprueba su contraseña maestra antes de enviar ningún dato de su bóveda, y Bramble ya no hace que Windows vaya a tirones.
 
-- En macOS, Autorrelleno rellena inicios de sesión y códigos 2FA mientras Bramble está desbloqueado, sin pedir Touch ID ni su contraseña maestra.
-- Cambie el atajo de Acceso rápido, o desactívelo, en Configuración → General → «Atajo de Acceso rápido».
-- En Linux, abrir Bramble cuando ya está en ejecución vuelve a mostrar su ventana.
-- Con «Comprobar contraseñas por filtraciones» activado, Bramble ahora comprueba todos los inicios de sesión en segundo plano, no solo los que abre, y cada inicio de sesión muestra cuándo se comprobó por última vez.
-- Duplique un elemento o adjúntele un archivo desde su menú ⋮ en la lista.
-- Las copias ahora se borran después del tiempo establecido en Configuración → General → «Limpieza automática de portapapeles», en lugar de siempre después de 30 segundos.
-- Cada dos semanas, una tarjeta en la lista de la bóveda pide una vez una donación. Desactívela con «Recordármelo cada dos semanas» en Configuración → Acerca de → Apoyar.
+- En Windows, Bramble ya no hace que toda la pantalla vaya a tirones mientras se ejecuta, y Acceso rápido se abre con el tamaño correcto.
+- Al añadir un dispositivo, ahora se comprueba que ambos conocen su contraseña maestra antes de enviar ningún dato de su bóveda.
+- Un dispositivo nuevo solo se sincroniza cuando sus otros dispositivos confirman que se añadió con su contraseña maestra. Configuración → Sincronización muestra qué dispositivos están confirmados y le permite eliminar uno que está en espera.
+- Un dispositivo que se desbloquea sin su contraseña maestra la pide una vez, en Configuración → Sincronización, para poder comprobar los dispositivos nuevos.
+- El código de recuperación ahora se llama código de emergencia.
+- Cuando su propio servidor de buzón no acepta el token de acceso, Bramble ahora lo indica.

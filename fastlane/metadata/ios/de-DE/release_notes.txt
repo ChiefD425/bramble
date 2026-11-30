@@ -1,9 +1,9 @@
 Neu in dieser Version:
 
-- Die automatische Sperre der App sperrt AutoFill nicht mehr; AutoFill verwendet einen eigenen Timer und startet ihn bei jedem Ausfüllen neu.
-- Wenn „Passwörter auf Datenlecks prüfen“ aktiviert ist, prüft Bramble jetzt jedes Login im Hintergrund, nicht nur die, die Sie öffnen, und bei jedem Login wird angezeigt, wann es zuletzt geprüft wurde.
-- Element über das ⋮-Menü in der Liste duplizieren oder Datei daran anhängen.
-- Ein Tresor, den Sie nicht öffnen können, kann jetzt ohne Passwort aus der Tresorliste gelöscht werden: Wählen Sie „Tresor löschen“.
-- Kopien werden jetzt nach der unter Einstellungen → Allgemein → Zwischenablage automatisch leeren festgelegten Zeit gelöscht, statt immer nach 30 Sekunden.
+- Beim Hinzufügen eines Geräts wird jetzt geprüft, ob beide Geräte Ihr Master-Passwort kennen, bevor Daten Ihres Tresors gesendet werden.
+- Ein neues Gerät synchronisiert erst, wenn Ihre anderen Geräte bestätigen, dass es mit Ihrem Master-Passwort hinzugefügt wurde. Unter „Einstellungen → Synchronisierung“ sehen Sie, welche Geräte bestätigt sind, und können ein wartendes Gerät entfernen.
+- Ein Gerät, das ohne Ihr Master-Passwort entsperrt wird, fragt einmal danach, unter „Einstellungen → Synchronisierung“, damit es neue Geräte prüfen kann.
+- Der Wiederherstellungscode heißt jetzt Notfallcode.
+- Wenn Ihr eigener Postfach-Server das Zugriffstoken nicht akzeptiert, meldet Bramble das jetzt.
 
-Kein Konto erforderlich, und alles, was Ihr Gerät verlässt, ist Ende-zu-Ende-verschlüsselt.
+Kein Konto erforderlich, und alles, was Ihr Gerät verlässt, ist ende-zu-ende-verschlüsselt.

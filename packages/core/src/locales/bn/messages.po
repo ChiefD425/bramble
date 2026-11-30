@@ -123,8 +123,12 @@ msgid "{affected, plural, one {Untag # entry} other {Untag # entries}}"
 msgstr "{affected, plural, one {#টি এন্ট্রি থেকে ট্যাগ সরান} other {#টি এন্ট্রি থেকে ট্যাগ সরান}}"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
-msgid "{appName} recovery code"
-msgstr "{appName} রিকভারি কোড"
+msgid "{appName} emergency code"
+msgstr "{appName} জরুরি কোড"
+
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
+#~ msgid "{appName} recovery code"
+#~ msgstr "{appName} রিকভারি কোড"
 
 #: packages/core/src/app/screens/Import/util/count-line.tsx
 msgid "{attachments, plural, one {# attachment} other {# attachments}}"
@@ -254,6 +258,11 @@ msgstr "{importedFiles, plural, one {সাথে #টি সংযুক্ত�
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{importedFiles, plural, one {Added # attachment} other {Added # attachments}}"
 msgstr "{importedFiles, plural, one {#টি সংযুক্তি যোগ হয়েছে} other {#টি সংযুক্তি যোগ হয়েছে}}"
+
+#: packages/core/src/app/components/WaitingDeviceCard.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "{label} is waiting to sync with this device"
+msgstr "{label} এই ডিভাইসের সাথে সিঙ্ক হওয়ার জন্য অপেক্ষা করছে"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 msgid "{moving, plural, one {Archive # entry?} other {Archive # entries?}}"
@@ -392,6 +401,11 @@ msgstr "৫ মিনিট"
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "A card number is 12 to 19 digits."
 msgstr "কার্ড নম্বর ১২ থেকে ১৯ ডিজিটের হয়।"
+
+#: packages/core/src/app/routes/VaultHomeRoute.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "A device"
+msgstr "একটি ডিভাইস"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "A device has connected with your pairing code. Check that it is showing these exact symbols, then approve. Your vault has not been sent yet."
@@ -578,6 +592,14 @@ msgstr "URL যোগ করুন"
 msgid "Added {added}"
 msgstr "{added} যোগ করা হয়েছে"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Added by an older version of Bramble. Update that device, then enter your master password on it."
+msgstr "Bramble-এর পুরোনো সংস্করণ থেকে যোগ করা হয়েছে। সেই ডিভাইসটি আপডেট করুন, তারপর সেটিতে আপনার মাস্টার পাসওয়ার্ড দিন।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Added from a device using a different master password. Make the passwords match."
+msgstr "ভিন্ন মাস্টার পাসওয়ার্ড ব্যবহার করে এমন একটি ডিভাইস থেকে যোগ করা হয়েছে। পাসওয়ার্ডগুলো মিলিয়ে নিন।"
+
 #. placeholder {0}: next.length
 #: packages/core/src/app/entry-modes/tags.tsx
 msgid "Added tag {added}. {0} tags."
@@ -725,6 +747,10 @@ msgstr "অ্যাপিয়ারেন্স"
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Apple"
 msgstr "আপেল"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Apple Watch"
+msgstr "Apple Watch"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "Approve"
@@ -1393,12 +1419,20 @@ msgid "Confirm with your key"
 msgstr "আপনার সিকিউরিটি কি দিয়ে নিশ্চিত করুন"
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
-msgid "Confirm your master password to generate the recovery code."
-msgstr "রিকভারি কোড তৈরি করতে আপনার মাস্টার পাসওয়ার্ড দিয়ে নিশ্চিত করুন।"
+msgid "Confirm your master password to generate the emergency code."
+msgstr "জরুরি কোড তৈরি করতে আপনার মাস্টার পাসওয়ার্ড নিশ্চিত করুন।"
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
-msgid "Confirm your master password to reset the recovery code."
-msgstr "রিকভারি কোড রিসেট করতে আপনার মাস্টার পাসওয়ার্ড দিয়ে নিশ্চিত করুন।"
+#~ msgid "Confirm your master password to generate the recovery code."
+#~ msgstr "রিকভারি কোড তৈরি করতে আপনার মাস্টার পাসওয়ার্ড দিয়ে নিশ্চিত করুন।"
+
+#: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+msgid "Confirm your master password to reset the emergency code."
+msgstr "জরুরি কোড রিসেট করতে আপনার মাস্টার পাসওয়ার্ড নিশ্চিত করুন।"
+
+#: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+#~ msgid "Confirm your master password to reset the recovery code."
+#~ msgstr "রিকভারি কোড রিসেট করতে আপনার মাস্টার পাসওয়ার্ড দিয়ে নিশ্চিত করুন।"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Confirm your new password"
@@ -1712,6 +1746,10 @@ msgid "Current code"
 msgstr "বর্তমান কোড"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+msgid "Current emergency code"
+msgstr "বর্তমান জরুরি কোড"
+
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Current password"
 msgstr "বর্তমান পাসওয়ার্ড"
 
@@ -1720,8 +1758,8 @@ msgid "Current password is incorrect"
 msgstr "বর্তমান পাসওয়ার্ড ভুল"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
-msgid "Current recovery code"
-msgstr "বর্তমান রিকভারি কোড"
+#~ msgid "Current recovery code"
+#~ msgstr "বর্তমান রিকভারি কোড"
 
 #: packages/core/src/app/entry-modes/custom-fields.tsx
 msgid "Custom fields"
@@ -1875,6 +1913,7 @@ msgstr "মাস্টার পাসওয়ার্ড বন্ধ কর
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 #: packages/core/src/app/components/SupportCard.tsx
 #: packages/core/src/app/components/UpdateCard.tsx
+#: packages/core/src/app/components/WaitingDeviceCard.tsx
 #: packages/core/src/app/components/WhatsNewCard.tsx
 msgid "Dismiss"
 msgstr "সরিয়ে দিন"
@@ -1904,8 +1943,12 @@ msgid "Done selecting"
 msgstr "বাছাই শেষ"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Done. Your old recovery code no longer works. Save this one now: it is shown only here, and it is the only way back in if you forget your master password."
-msgstr "সম্পন্ন। আপনার পুরোনো রিকভারি কোড আর কাজ করবে না। এটি এখনই সেভ করে রাখুন: এটি শুধু এখানেই দেখানো হচ্ছে, আর মাস্টার পাসওয়ার্ড ভুলে গেলে আবার ঢোকার এটিই একমাত্র উপায়।"
+msgid "Done. Your old emergency code no longer works. Save this one now: it is shown only here, and it is the only way back in if you forget your master password."
+msgstr "সম্পন্ন হয়েছে। আপনার পুরোনো জরুরি কোড আর কাজ করবে না। এখন এটি সংরক্ষণ করুন: এটি কেবল এখানেই দেখানো হয়, এবং আপনি আপনার মাস্টার পাসওয়ার্ড ভুলে গেলে এটি ভল্টে ফিরে যাওয়ার একমাত্র উপায়।"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+#~ msgid "Done. Your old recovery code no longer works. Save this one now: it is shown only here, and it is the only way back in if you forget your master password."
+#~ msgstr "সম্পন্ন। আপনার পুরোনো রিকভারি কোড আর কাজ করবে না। এটি এখনই সেভ করে রাখুন: এটি শুধু এখানেই দেখানো হচ্ছে, আর মাস্টার পাসওয়ার্ড ভুলে গেলে আবার ঢোকার এটিই একমাত্র উপায়।"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Double-check this. Bramble cannot test it, and a wrong domain gives you addresses that quietly go nowhere."
@@ -1987,6 +2030,15 @@ msgstr "বিকল্প ইমেইল"
 #~ msgid "Email aliases"
 #~ msgstr "Email aliases"
 
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+msgid "Emergency code"
+msgstr "জরুরি কোড"
+
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+msgid "Emergency code is incorrect"
+msgstr "জরুরি কোডটি সঠিক নয়"
+
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Empty falls back to the standard set."
 msgstr "খালি রাখলে ডিফল্ট সেট ব্যবহার হবে।"
@@ -2015,6 +2067,11 @@ msgstr "নতুন পাসওয়ার্ড দিন"
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Enter just the server's address, like https://mailbox.example.com"
 msgstr "শুধু সার্ভারের ঠিকানা লিখুন, যেমন https://mailbox.example.com"
+
+#: packages/core/src/app/components/WaitingDeviceCard.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Enter master password"
+msgstr "মাস্টার পাসওয়ার্ড লিখুন"
 
 #. placeholder {0}: link.summary.name
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -2045,6 +2102,18 @@ msgstr "আপনার {providerLabel} ডেটাবেসের পাসও
 msgid "Enter your current password"
 msgstr "আপনার বর্তমান পাসওয়ার্ড দিন"
 
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+msgid "Enter your emergency code"
+msgstr "আপনার জরুরি কোড লিখুন"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Enter your emergency code to unlock. Older copies call it a recovery code. After signing in, generate a new one in Settings."
+msgstr "আনলক করতে আপনার জরুরি কোড লিখুন। পুরোনো সংস্করণে একে রিকভারি কোড বলা হয়। সাইন ইন করার পরে সেটিংসে একটি নতুন তৈরি করুন।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Enter your master password so this device can check which devices may sync with it."
+msgstr "আপনার মাস্টার পাসওয়ার্ড লিখুন যাতে এই ডিভাইসটি যাচাই করতে পারে কোন ডিভাইসগুলো এর সাথে সিঙ্ক হতে পারে।"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password to authorize the new device. This proves the request came from you, not just a device that was already unlocked."
 msgstr "নতুন ডিভাইসকে অনুমোদন দিতে আপনার মাস্টার পাসওয়ার্ড দিন। এতে প্রমাণ হয় যে অনুরোধটি আপনিই করেছেন, শুধু আগে থেকে আনলক থাকা কোনো ডিভাইস থেকে আসেনি।"
@@ -2052,6 +2121,10 @@ msgstr "নতুন ডিভাইসকে অনুমোদন দিতে
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "Enter your master password to connect a browser. This vault is copied to it, so the request has to come from you and not just from a device that was already unlocked."
 msgstr "ব্রাউজার কানেক্ট করতে আপনার মাস্টার পাসওয়ার্ড দিন। এই ভল্টটি সেখানে কপি হবে, তাই অনুরোধটি আপনার কাছ থেকেই আসতে হবে, শুধু আগে থেকে আনলক থাকা কোনো ডিভাইস থেকে নয়।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Enter your master password to finish securing sync"
+msgstr "সিঙ্ক সুরক্ষা সম্পন্ন করতে আপনার মাস্টার পাসওয়ার্ড লিখুন"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Enter your master password to unlock your vault"
@@ -2062,12 +2135,12 @@ msgid "Enter your Nextcloud WebDAV address, not the site you sign in to. Files, 
 msgstr "আপনার Nextcloud WebDAV ঠিকানা দিন, যে সাইটে সাইন ইন করেন সেটি নয়। Files, তারপর Files settings-এ গেলে নিচে বাঁ দিকে এটি দেখাবে; দেখতে এমন: https://cloud.example.com/remote.php/dav/files/USERNAME/। একটি অ্যাপ পাসওয়ার্ড দিয়ে সাইন ইন করুন, আর নিচে ব্যাকআপ ফোল্ডারটি পাথ হিসেবে লিখুন, যেমন /path/to/dir।"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
-msgid "Enter your recovery code"
-msgstr "আপনার রিকভারি কোড দিন"
+#~ msgid "Enter your recovery code"
+#~ msgstr "আপনার রিকভারি কোড দিন"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Enter your recovery code to unlock. After signing in, generate a new one in Settings."
-msgstr "আনলক করতে আপনার রিকভারি কোড দিন। সাইন ইন করার পর সেটিংস থেকে নতুন একটি তৈরি করে নিন।"
+#~ msgid "Enter your recovery code to unlock. After signing in, generate a new one in Settings."
+#~ msgstr "আনলক করতে আপনার রিকভারি কোড দিন। সাইন ইন করার পর সেটিংস থেকে নতুন একটি তৈরি করে নিন।"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Enter your WebDAV address and an app password for your account."
@@ -2508,6 +2581,10 @@ msgstr "Bramble এক্সটেনশনের প্রথম স্ক্�
 msgid "Include a number"
 msgstr "একটি সংখ্যা যোগ করুন"
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "Incorrect emergency code"
+msgstr "ভুল জরুরি কোড"
+
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
@@ -2521,8 +2598,8 @@ msgid "Incorrect master password for this backup."
 msgstr "এই ব্যাকআপের মাস্টার পাসওয়ার্ড ভুল।"
 
 #: packages/core/src/hooks/useVault.tsx
-msgid "Incorrect recovery code"
-msgstr "ভুল রিকভারি কোড"
+#~ msgid "Incorrect recovery code"
+#~ msgstr "ভুল রিকভারি কোড"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. It will run again next time you open Bramble."
@@ -3028,6 +3105,10 @@ msgstr "সার্চের সাথে মেলে এমন কোনো �
 #~ msgid "No company and no marketing budget, so reviews are most of how anyone hears about it. If something is broken instead, the issue tracker is faster than a star rating."
 #~ msgstr "No company and no marketing budget, so reviews are most of how anyone hears about it. If something is broken instead, the issue tracker is faster than a star rating."
 
+#: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+msgid "No emergency code yet. Generate one as a backup way in."
+msgstr "এখনও কোনো জরুরি কোড নেই। প্রবেশের ব্যাকআপ উপায় হিসেবে একটি তৈরি করুন।"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "No importable items were found in this database."
 msgstr "এই ডেটাবেসে ইমপোর্ট করার মতো কোনো আইটেম পাওয়া যায়নি।"
@@ -3065,8 +3146,8 @@ msgid "No QR code found on the page. Make sure it's visible, then retry, or past
 msgstr "পেজে কোনো QR কোড পাওয়া যায়নি। কোডটি দেখা যাচ্ছে কিনা নিশ্চিত করে আবার চেষ্টা করুন, অথবা সেটআপ কি পেস্ট করুন।"
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
-msgid "No recovery code yet. Generate one as a backup way in."
-msgstr "এখনো কোনো রিকভারি কোড নেই। ঢোকার বিকল্প উপায় হিসেবে একটি তৈরি করে রাখুন।"
+#~ msgid "No recovery code yet. Generate one as a backup way in."
+#~ msgstr "এখনো কোনো রিকভারি কোড নেই। ঢোকার বিকল্প উপায় হিসেবে একটি তৈরি করে রাখুন।"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "No save card on these sites. Remove to start prompting again."
@@ -3116,6 +3197,10 @@ msgstr "ব্যাকআপ হয়নি: ভল্ট লক থাকা 
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Not checked for breaches yet"
 msgstr "এখনও ব্রিচ পরীক্ষা করা হয়নি"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Not confirmed"
+msgstr "নিশ্চিত নয়"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 #~ msgid "Not finished: Bramble was closed before this backup completed. It will run again next time you open Bramble."
@@ -3245,6 +3330,10 @@ msgstr "শুধু Face ID বা ফিঙ্গারপ্রিন্ট �
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "শুধু নিজে হোস্ট করা {0}-এর জন্য। হোস্ট করা সার্ভিস ব্যবহার করতে খালি রাখুন।"
+
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Only your Apple Watch can unlock."
+msgstr "শুধু আপনার Apple Watch দিয়েই আনলক করা যাবে।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only your passcode can unlock. Adding or removing a face or fingerprint turns this off, and you'll re-enable it with your master password."
@@ -3678,12 +3767,12 @@ msgstr "আবার কানেক্ট করুন"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
-msgid "Recovery code"
-msgstr "রিকভারি কোড"
+#~ msgid "Recovery code"
+#~ msgstr "রিকভারি কোড"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
-msgid "Recovery code is incorrect"
-msgstr "রিকভারি কোড ভুল"
+#~ msgid "Recovery code is incorrect"
+#~ msgstr "রিকভারি কোড ভুল"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
@@ -3722,6 +3811,7 @@ msgid "Remove"
 msgstr "সরান"
 
 #. placeholder {0}: k.label
+#. placeholder {0}: label || "device"
 #. placeholder {0}: nameOf(d) || "device"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
@@ -3972,8 +4062,12 @@ msgstr "নতুন লগইন সংরক্ষণ করুন"
 #~ msgstr "নতুন লগইনে সেভ করুন"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
-msgid "Save your recovery code"
-msgstr "আপনার রিকভারি কোড সেভ করুন"
+msgid "Save your emergency code"
+msgstr "আপনার জরুরি কোড সংরক্ষণ করুন"
+
+#: packages/core/src/app/components/RecoveryCodeDisplay.tsx
+#~ msgid "Save your recovery code"
+#~ msgstr "আপনার রিকভারি কোড সেভ করুন"
 
 #. placeholder {0}: formatDateTime(saved)
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
@@ -4710,6 +4804,10 @@ msgstr "অন্য ভার্সনটি"
 msgid "the saved passphrase doesn't open it"
 msgstr "সংরক্ষিত পাসফ্রেজ দিয়ে এটি খোলে না"
 
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "The server didn't accept the access token"
+msgstr "সার্ভার অ্যাক্সেস টোকেনটি গ্রহণ করেনি"
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "The setting didn't change. Try again."
 msgstr "সেটিংটি পরিবর্তন হয়নি। আবার চেষ্টা করুন।"
@@ -4739,8 +4837,12 @@ msgid "Theme"
 msgstr "থিম"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
-msgid "There's no vendor reset. Memorize this password and keep the recovery code you'll get next somewhere safe. If you lose both, your vault can't be recovered."
-msgstr "পাসওয়ার্ড রিসেট করার কোনো উপায় নেই। এই পাসওয়ার্ডটি মনে রাখুন, আর এরপর যে রিকভারি কোড পাবেন সেটি নিরাপদ কোথাও রাখুন। দুটোই হারালে আপনার ভল্ট আর ফিরে পাওয়া যাবে না।"
+msgid "There's no vendor reset. Memorize this password and keep the emergency code you'll get next somewhere safe. If you lose both, your vault can't be recovered."
+msgstr "কোনো ভেন্ডর রিসেট নেই। এই পাসওয়ার্ডটি মনে রাখুন এবং পরবর্তীতে যে জরুরি কোড পাবেন তা নিরাপদ স্থানে রাখুন। দুটিই হারিয়ে ফেললে আপনার ভল্ট পুনরুদ্ধার করা সম্ভব হবে না।"
+
+#: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
+#~ msgid "There's no vendor reset. Memorize this password and keep the recovery code you'll get next somewhere safe. If you lose both, your vault can't be recovered."
+#~ msgstr "পাসওয়ার্ড রিসেট করার কোনো উপায় নেই। এই পাসওয়ার্ডটি মনে রাখুন, আর এরপর যে রিকভারি কোড পাবেন সেটি নিরাপদ কোথাও রাখুন। দুটোই হারালে আপনার ভল্ট আর ফিরে পাওয়া যাবে না।"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "These destinations belong to the vault you're in. Every vault keeps its own targets and its own backup folder."
@@ -4901,6 +5003,11 @@ msgstr "এই ডিভাইস এখন অন্য ডিভাইস য�
 msgid "this device only"
 msgstr "শুধু এই ডিভাইসে"
 
+#: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "This device still uses your old master password. Change it here first."
+msgstr "এই ডিভাইসটি এখনও আপনার পুরানো মাস্টার পাসওয়ার্ড ব্যবহার করে। প্রথমে এখানে এটি পরিবর্তন করুন।"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "This device uses the mailbox for another vault. Turn it off there to use it here."
 msgstr "এই ডিভাইসটি অন্য একটি ভল্টের জন্য মেইলবক্স ব্যবহার করে। এখানে এটি ব্যবহার করতে সেখানে এটি বন্ধ করুন।"
@@ -4955,16 +5062,24 @@ msgid "This vault already syncs with the desktop app."
 msgstr "এই ভল্ট আগে থেকেই ডেস্কটপ অ্যাপের সাথে সিঙ্ক হয়।"
 
 #: packages/core/src/hooks/useVault.tsx
+msgid "This vault has no emergency code."
+msgstr "এই ভল্টে কোনো জরুরি কোড নেই।"
+
+#: packages/core/src/hooks/useVault.tsx
 msgid "This vault has no master password to change."
 msgstr "এই ভল্টে বদলানোর মতো কোনো মাস্টার পাসওয়ার্ড নেই।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "This vault has no master password. Turn one on to let new devices sync here."
+msgstr "এই ভল্টে কোনো মাস্টার পাসওয়ার্ড নেই। নতুন ডিভাইস যাতে এখানে সিঙ্ক করতে পারে, তার জন্য একটি চালু করুন।"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "This vault has no password set."
 msgstr "এই ভল্টে কোনো পাসওয়ার্ড সেট করা নেই।"
 
 #: packages/core/src/hooks/useVault.tsx
-msgid "This vault has no recovery code."
-msgstr "এই ভল্টে কোনো রিকভারি কোড নেই।"
+#~ msgid "This vault has no recovery code."
+#~ msgstr "এই ভল্টে কোনো রিকভারি কোড নেই।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "This vault syncs with the desktop app."
@@ -5092,6 +5207,10 @@ msgstr "আপনার ব্রাউজারের জন্য Touch ID"
 msgid "Touch ID for your browser is set up"
 msgstr "আপনার ব্রাউজারের জন্য Touch ID সেট আপ করা হয়েছে"
 
+#: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
+msgid "Touch ID or Apple Watch"
+msgstr "Touch ID বা Apple Watch"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 #~ msgid "Touch ID or Windows Hello"
 #~ msgstr "Touch ID or Windows Hello"
@@ -5203,8 +5322,12 @@ msgid "Unlock the vault before enabling biometric unlock."
 msgstr "বায়োমেট্রিক আনলক চালু করার আগে ভল্ট আনলক করুন।"
 
 #: packages/core/src/hooks/useVault.tsx
-msgid "Unlock the vault before generating a recovery code."
-msgstr "রিকভারি কোড তৈরি করার আগে ভল্ট আনলক করুন।"
+#~ msgid "Unlock the vault before generating a recovery code."
+#~ msgstr "রিকভারি কোড তৈরি করার আগে ভল্ট আনলক করুন।"
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "Unlock the vault before generating an emergency code."
+msgstr "জরুরি কোড তৈরি করার আগে ভল্ট আনলক করুন।"
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before rotating."
@@ -5219,8 +5342,16 @@ msgid "Unlock Vault"
 msgstr "ভল্ট আনলক করুন"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock with Apple Watch"
+msgstr "Apple Watch দিয়ে আনলক করুন"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock with biometrics"
 msgstr "বায়োমেট্রিক্স দিয়ে আনলক করুন"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock with emergency code"
+msgstr "জরুরি কোড দিয়ে আনলক করুন"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock with Face ID"
@@ -5239,8 +5370,8 @@ msgid "Unlock with passcode"
 msgstr "পাসকোড দিয়ে আনলক করুন"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Unlock with recovery code"
-msgstr "রিকভারি কোড দিয়ে আনলক করুন"
+#~ msgid "Unlock with recovery code"
+#~ msgstr "রিকভারি কোড দিয়ে আনলক করুন"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Unlock with security key"
@@ -5249,6 +5380,10 @@ msgstr "রিকভারি কোড দিয়ে আনলক করু�
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock with Touch ID"
 msgstr "Touch ID দিয়ে আনলক করুন"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock with Touch ID or Apple Watch"
+msgstr "Touch ID বা Apple Watch দিয়ে আনলক করুন"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock with Windows Hello"
@@ -5434,12 +5569,16 @@ msgid "Use with the SSH agent"
 msgstr "SSH agent এর সাথে ব্যবহার"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+msgid "Use your emergency code instead"
+msgstr "পরিবর্তে আপনার জরুরি কোড ব্যবহার করুন"
+
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "Use your master password instead"
 msgstr "এর বদলে আপনার মাস্টার পাসওয়ার্ড ব্যবহার করুন"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
-msgid "Use your recovery code instead"
-msgstr "এর বদলে আপনার রিকভারি কোড ব্যবহার করুন"
+#~ msgid "Use your recovery code instead"
+#~ msgstr "এর বদলে আপনার রিকভারি কোড ব্যবহার করুন"
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Use your SSH keys in the terminal"
@@ -5651,24 +5790,40 @@ msgid "You need a vault before you can import into it"
 msgstr "ইমপোর্ট করার আগে আপনার একটি ভল্ট থাকা দরকার"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
-msgid "You unlocked with your recovery code. If you've forgotten your master password, change it here."
-msgstr "আপনি রিকভারি কোড দিয়ে আনলক করেছেন। মাস্টার পাসওয়ার্ড ভুলে গিয়ে থাকলে এখানে বদলে নিন।"
+msgid "You unlocked with your emergency code. If you've forgotten your master password, change it here."
+msgstr "আপনি আপনার জরুরি কোড দিয়ে আনলক করেছেন। আপনি যদি আপনার মাস্টার পাসওয়ার্ড ভুলে গিয়ে থাকেন, তাহলে এখানে এটি পরিবর্তন করুন।"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
-msgid "You unlocked with your recovery code. You can set a master password here."
-msgstr "আপনি রিকভারি কোড দিয়ে আনলক করেছেন। এখানে একটি মাস্টার পাসওয়ার্ড সেট করতে পারেন।"
+msgid "You unlocked with your emergency code. You can set a master password here."
+msgstr "আপনি আপনার জরুরি কোড দিয়ে আনলক করেছেন। আপনি এখানে একটি মাস্টার পাসওয়ার্ড সেট করতে পারেন।"
+
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#~ msgid "You unlocked with your recovery code. If you've forgotten your master password, change it here."
+#~ msgstr "আপনি রিকভারি কোড দিয়ে আনলক করেছেন। মাস্টার পাসওয়ার্ড ভুলে গিয়ে থাকলে এখানে বদলে নিন।"
+
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#~ msgid "You unlocked with your recovery code. You can set a master password here."
+#~ msgstr "আপনি রিকভারি কোড দিয়ে আনলক করেছেন। এখানে একটি মাস্টার পাসওয়ার্ড সেট করতে পারেন।"
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
-msgid "You used your recovery code. You can reset it now so the old one stops working."
-msgstr "আপনি রিকভারি কোড ব্যবহার করেছেন। এখন এটি রিসেট করতে পারেন, যাতে পুরোনোটি আর কাজ না করে।"
+msgid "You used your emergency code. You can reset it now so the old one stops working."
+msgstr "আপনি আপনার জরুরি কোড ব্যবহার করেছেন। পুরোনোটি কাজ করা বন্ধ করতে আপনি এখন এটি রিসেট করতে পারেন।"
+
+#: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+#~ msgid "You used your recovery code. You can reset it now so the old one stops working."
+#~ msgstr "আপনি রিকভারি কোড ব্যবহার করেছেন। এখন এটি রিসেট করতে পারেন, যাতে পুরোনোটি আর কাজ না করে।"
 
 #: packages/core/src/app/components/RecoveryCodeDisplay.tsx
 msgid "You won't be able to see this code again."
 msgstr "আপনি এই কোডটি আর দেখতে পাবেন না।"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
-msgid "You'll unlock this vault by tapping a key only. If you lose access to all of them, your recovery code is the only way back in. There's no master password to fall back on."
-msgstr "আপনি শুধু সিকিউরিটি কি ট্যাপ করেই এই ভল্ট আনলক করবেন। সবগুলো সিকিউরিটি কি হারিয়ে ফেললে ভল্টে ঢোকার একমাত্র উপায় আপনার রিকভারি কোড। বিকল্প হিসেবে কোনো মাস্টার পাসওয়ার্ড থাকবে না।"
+msgid "You'll unlock this vault by tapping a key only. If you lose access to all of them, your emergency code is the only way back in. There's no master password to fall back on."
+msgstr "আপনি কেবল একটি কী ট্যাপ করে এই ভল্ট আনলক করবেন। সেগুলির সবকটিতে অ্যাক্সেস হারিয়ে ফেললে আপনার জরুরি কোডই ভেতরে ফেরার একমাত্র উপায়। নির্ভর করার মতো কোনো মাস্টার পাসওয়ার্ড নেই।"
+
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+#~ msgid "You'll unlock this vault by tapping a key only. If you lose access to all of them, your recovery code is the only way back in. There's no master password to fall back on."
+#~ msgstr "আপনি শুধু সিকিউরিটি কি ট্যাপ করেই এই ভল্ট আনলক করবেন। সবগুলো সিকিউরিটি কি হারিয়ে ফেললে ভল্টে ঢোকার একমাত্র উপায় আপনার রিকভারি কোড। বিকল্প হিসেবে কোনো মাস্টার পাসওয়ার্ড থাকবে না।"
 
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #~ msgid "You'll unlock this vault with your security key only. If you lose all your security keys, your recovery code is the only way back in. There's no master password to fall back on."
@@ -5719,13 +5874,25 @@ msgstr "আপনার ডিভাইসগুলি কেবল তখনই
 msgid "Your domain"
 msgstr "আপনার ডোমেইন"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Your emergency code stops working. A new one is shown once, right after, and you will need to save it."
+msgstr "আপনার জরুরি কোড কাজ করা বন্ধ হয়ে যায়। তার ঠিক পরেই একবার একটি নতুন কোড দেখানো হবে, এবং আপনাকে সেটি সংরক্ষণ করতে হবে।"
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Your home folder's path is too long for the agent's socket."
 msgstr "আপনার হোম ফোল্ডারের পাথ এজেন্টের সকেটের জন্য খুব দীর্ঘ।"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Your master password was changed on another device. Change it here too."
+msgstr "আপনার মাস্টার পাসওয়ার্ড অন্য একটি ডিভাইসে পরিবর্তন করা হয়েছে। এখানেও এটি পরিবর্তন করুন।"
+
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
-msgid "Your new recovery code"
-msgstr "আপনার নতুন রিকভারি কোড"
+msgid "Your new emergency code"
+msgstr "আপনার নতুন জরুরি কোড"
+
+#: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
+#~ msgid "Your new recovery code"
+#~ msgstr "আপনার নতুন রিকভারি কোড"
 
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 #~ msgid "Your other device is showing a number. Confirm it there only if it matches this one."
@@ -5743,6 +5910,10 @@ msgstr "আপনার অন্য ডিভাইসগুলো আর এ�
 msgid "Your other devices keep using it. Off here, this device syncs only when it's online with them."
 msgstr "আপনার অন্যান্য ডিভাইসগুলি এটি ব্যবহার করা চালিয়ে যায়। এখানে বন্ধ থাকলে, এই ডিভাইসটি কেবল তখনই সিঙ্ক হয় যখন এটি সেগুলির সাথে অনলাইনে থাকে।"
 
+#: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
+msgid "Your other devices still use the old master password. Change it there too."
+msgstr "আপনার অন্যান্য ডিভাইসগুলো এখনও পুরোনো মাস্টার পাসওয়ার্ড ব্যবহার করছে। সেখানেও সেটি পরিবর্তন করুন।"
+
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Your other devices stop being able to read this vault. They all share the key being replaced, so each one has to be paired again from Device sync."
 msgstr "আপনার অন্য ডিভাইসগুলো আর এই ভল্ট পড়তে পারবে না। যে কি বদলানো হচ্ছে, সব ডিভাইস সেটিই ব্যবহার করে। তাই ডিভাইস সিঙ্ক থেকে প্রতিটি ডিভাইস আবার যুক্ত করতে হবে।"
@@ -5752,13 +5923,17 @@ msgstr "আপনার অন্য ডিভাইসগুলো আর এ�
 #~ msgstr "your passcode"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Your recovery code stops working. A new one is shown once, right after, and you will need to save it."
-msgstr "আপনার রিকভারি কোড আর কাজ করবে না। ঠিক এরপরই একটি নতুন কোড একবার দেখানো হবে, সেটি আপনাকে সেভ করে রাখতে হবে।"
+#~ msgid "Your recovery code stops working. A new one is shown once, right after, and you will need to save it."
+#~ msgstr "আপনার রিকভারি কোড আর কাজ করবে না। ঠিক এরপরই একটি নতুন কোড একবার দেখানো হবে, সেটি আপনাকে সেভ করে রাখতে হবে।"
 
 #: packages/core/src/app/screens/VaultHome/VaultHome.tsx
 msgid "Your vault is empty. Add your first item."
 msgstr "আপনার ভল্ট খালি। প্রথম আইটেম যোগ করুন।"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-msgid "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and recovery code somewhere safe."
-msgstr "আপনার ভল্ট AES-256-GCM দিয়ে এনক্রিপ্ট করা অবস্থায় এই ডিভাইসেই থাকে। মাস্টার পাসওয়ার্ড আর রিকভারি কোড নিরাপদ কোথাও রাখুন।"
+msgid "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and emergency code somewhere safe."
+msgstr "আপনার ভল্ট AES-256-GCM দিয়ে এনক্রিপ্ট করা অবস্থায় এই ডিভাইসেই থাকে। আপনার মাস্টার পাসওয়ার্ড এবং জরুরি কোড নিরাপদ স্থানে রাখুন।"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#~ msgid "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and recovery code somewhere safe."
+#~ msgstr "আপনার ভল্ট AES-256-GCM দিয়ে এনক্রিপ্ট করা অবস্থায় এই ডিভাইসেই থাকে। মাস্টার পাসওয়ার্ড আর রিকভারি কোড নিরাপদ কোথাও রাখুন।"

@@ -15,6 +15,8 @@ import { decodeRoster, encodeRoster, mergeRemoteRoster, type RosterPayload } fro
 export interface MailboxEnvelope {
 	entries: EntriesPayload;
 	roster: RosterPayload;
+	/** Local only: signing keys of devices waiting to be checked (see sync/admission-store.ts). */
+	waiting?: string[];
 }
 
 export interface MailboxApplied {
@@ -41,9 +43,12 @@ export function createMailboxVaultPort(deps: {
 	rejected: Set<string>;
 	readEntries(): Promise<EntriesPayload>;
 	readRoster(): Promise<RosterPayload>;
+	/** Signing keys of the devices this vault has waiting to be checked. */
+	readWaiting?(): Promise<string[]>;
 	writeRoster(roster: RosterPayload): Promise<void>;
-	/** verifyRosterEnvelope bound to this host's roster_verify; null when unparsable. */
-	verifyRoster(rosterJson: string): Promise<string | null>;
+	/** verifyRosterEnvelope bound to this host's roster_verify; null when unparsable. Only with
+	 * `keepWaiting` does the host keep the devices it found waiting: a preview's sender may be refused. */
+	verifyRoster(rosterJson: string, keepWaiting: boolean): Promise<string | null>;
 	quarantine: QuarantineStore;
 	vaultId: string;
 	/** False once the vault this port was built for is no longer the one unlocked. */
@@ -51,21 +56,25 @@ export function createMailboxVaultPort(deps: {
 }): MailboxVaultPort {
 	const current = () => deps.current?.() ?? true;
 	const store = { storage: deps.quarantine, vaultId: deps.vaultId };
-	const verified = async (remote: RosterPayload) => {
-		const json = await deps.verifyRoster(encodeRoster(remote));
+	const verified = async (remote: RosterPayload, keepWaiting: boolean) => {
+		const json = await deps.verifyRoster(encodeRoster(remote), keepWaiting);
 		return json === null ? null : decodeRoster(json);
 	};
 
 	return {
-		readLocal: async () => ({ entries: await deps.readEntries(), roster: await deps.readRoster() }),
+		readLocal: async () => ({
+			entries: await deps.readEntries(),
+			roster: await deps.readRoster(),
+			waiting: (await deps.readWaiting?.()) ?? [],
+		}),
 		async previewRoster(remote) {
 			const local = await deps.readRoster();
-			const ok = await verified(remote);
+			const ok = await verified(remote, false);
 			return ok ? mergeRemoteRoster(local, ok) : local;
 		},
 		async apply(remote) {
 			if (!current()) return null;
-			const ok = await verified(remote.roster);
+			const ok = await verified(remote.roster, true);
 			if (ok) {
 				const local = await deps.readRoster();
 				const merged = mergeRemoteRoster(local, ok);

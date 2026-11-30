@@ -2,7 +2,7 @@ import type { BiometricUnlock, BiometryType } from "@core/index";
 import { invoke } from "@tauri-apps/api/core";
 import { markUnlocked } from "./vault-session";
 
-// Touch ID (and later Windows Hello) from src-tauri/src/biometric.rs. The gate holds the key
+// Touch ID or Apple Watch, and Windows Hello, from src-tauri/src/biometric.rs. The gate holds the key
 // natively: arming reads the VEK from the Rust crypto session and unlocking installs it there, so
 // nothing here ever sees the key. Rejections are `{ code, message }`, which the core's
 // isBiometricCancel and friends read. See docs/desktop-biometric-unlock.md.
@@ -15,8 +15,24 @@ interface Status {
 
 const NONE: Status = { available: false, biometryType: "", biometryEnrolled: false };
 
+const NAMED: readonly string[] = [
+	"touchId",
+	"appleWatch",
+	"touchIdOrWatch",
+	"windowsHello",
+] satisfies BiometryType[];
+
 // Swallowed like mobile's probes: a build that can't reach the gate hides the feature.
 const status = () => invoke<Status>("biometric_status").catch(() => NONE);
+
+/** Tauri rejects with the command's plain `{ code, message }`. As an Error, like a Capacitor
+ * rejection, the unlock screen can print its message, and the core still reads its code. */
+const call = (cmd: string, args: Record<string, unknown>) =>
+	invoke<void>(cmd, args).catch((e: unknown) => {
+		throw typeof e === "object" && e !== null && "message" in e
+			? Object.assign(new Error(String(e.message)), e)
+			: e;
+	});
 
 export const desktopBiometric: BiometricUnlock = {
 	holdsKeyNatively: true,
@@ -30,19 +46,18 @@ export const desktopBiometric: BiometricUnlock = {
 	},
 	async biometryType(): Promise<BiometryType> {
 		const t = (await status()).biometryType;
-		return t === "touchId" || t === "windowsHello" ? t : "biometric";
+		return NAMED.includes(t) ? (t as BiometryType) : "biometric";
 	},
 	async biometryEnrolled() {
 		return (await status()).biometryEnrolled;
 	},
 	isEnabled: (vaultId) => invoke<boolean>("biometric_is_enabled", { vaultId }).catch(() => false),
-	enable: (_vek, vaultId, allowPasscode) =>
-		invoke<void>("biometric_enable", { vaultId, allowPasscode }),
+	enable: (_vek, vaultId, allowPasscode) => call("biometric_enable", { vaultId, allowPasscode }),
 	async unlock(vaultId, allowPasscode) {
-		await invoke<void>("biometric_unlock", { vaultId, allowPasscode });
+		await call("biometric_unlock", { vaultId, allowPasscode });
 		// The key is loaded now, which unlockWithVek would otherwise have reported (./crypto.ts).
 		markUnlocked();
 		return null;
 	},
-	disable: (vaultId) => invoke<void>("biometric_disable", { vaultId }),
+	disable: (vaultId) => call("biometric_disable", { vaultId }),
 };

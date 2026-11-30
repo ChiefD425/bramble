@@ -6,6 +6,7 @@
 // knows the membership. See docs/p2p-sync.md.
 
 import { z } from "zod";
+import { type AdmissionRecord, AdmissionRecordSchema, named, unionRecords } from "./admission";
 import { type Tombstone, TombstoneSchema } from "./entries-payload";
 import { type Hlc, HlcSchema, isFutureStamp } from "./hlc";
 import { SIG_KEY_RE } from "./mailbox/protocol";
@@ -36,8 +37,6 @@ export const RosterEntrySchema = z.object({
 		.object({
 			by: z.string().min(1),
 			sig: z.string().min(1),
-			/** The same admission over `canonicalAdmission`, which outlasts a re-stamp. */
-			stableSig: z.string().min(1).optional(),
 		})
 		.optional(),
 });
@@ -61,30 +60,6 @@ export function canonicalRosterEntry(entry: RosterEntry): string {
 	]);
 }
 
-/** What an admission's `stableSig` signs: the entry's identity and keys, without the stamp or its
- * own admission key, so the admission still holds after the device re-stamps its entry. */
-export function canonicalAdmission(entry: RosterEntry): string {
-	return JSON.stringify([
-		"bramble/admission/v2",
-		entry.id,
-		entry.publicKey,
-		entry.sigKey ?? "",
-		entry.addedAt,
-	]);
-}
-
-/** Admit `entry` as member `by`: signed over both forms, so devices that predate the stable one
- * still verify it. */
-export async function admitEntry(
-	entry: RosterEntry,
-	by: string,
-	sign: (message: string) => Promise<string>,
-): Promise<RosterEntry> {
-	const sig = await sign(canonicalRosterEntry(entry));
-	const stableSig = await sign(canonicalAdmission(entry));
-	return { ...entry, admission: { by, sig, stableSig } };
-}
-
 /** Attach this device's Ed25519 `sigKey` + `sig` to its own roster entry (Item A). The signature
  * covers the canonical form *including* the sigKey, so `sigKey` is set before signing. `sign` is the
  * host's Ed25519 signer over the canonical string. See docs/p2p-sync-revocation-hardening.md. */
@@ -101,9 +76,11 @@ export async function signRosterEntry(
 export const RosterPayloadSchema = z.object({
 	devices: z.array(RosterEntrySchema),
 	revoked: z.array(TombstoneSchema),
-	/** Keys of revoked devices, sorted; absent when none. An entry carrying one is dead unless an
-	 * admission brought it back, so a revoked device can't return under a new id. */
+	/** Keys of revoked devices, sorted; absent when none. An entry carrying one is dead unless a
+	 * record names it, so a revoked device can't return under a new id without being admitted. */
 	revokedKeys: z.array(z.string().min(1)).optional(),
+	/** Group admission records, merged by union; absent when none. See sync/admission.ts. */
+	records: z.array(AdmissionRecordSchema).optional(),
 });
 export type RosterPayload = z.infer<typeof RosterPayloadSchema>;
 
@@ -154,9 +131,19 @@ export function sharesKey(a: RosterEntry, b: RosterEntry): boolean {
 	return keysOf(b).some((key) => keys.has(key));
 }
 
-/** Whether an entry carries a revoked device's key with no admission to bring it back. */
-function onRevokedKey(entry: RosterEntry, revoked: ReadonlySet<string>): boolean {
-	return entry.admission === undefined && keysOf(entry).some((key) => revoked.has(key));
+/** Whether an entry carries a revoked device's key with no record to bring it back. */
+function onRevokedKey(
+	entry: RosterEntry,
+	revoked: ReadonlySet<string>,
+	records: AdmissionRecord[],
+): boolean {
+	return keysOf(entry).some((key) => revoked.has(key)) && !named(entry, records);
+}
+
+/** `roster` carrying `records`, the field absent when there are none. */
+function withRecords(roster: RosterPayload, records: AdmissionRecord[]): RosterPayload {
+	const { records: _old, ...rest } = roster;
+	return records.length > 0 ? { ...rest, records } : rest;
 }
 
 /** Whether an entry carries a revoked device's key, admitted or not: a joiner only an admission
@@ -172,18 +159,19 @@ function withRevokedKeys(roster: RosterPayload, keys: string[]): RosterPayload {
 	const revokedKeys = [...new Set(keys)].sort();
 	const gone = new Set(revokedKeys);
 	return {
-		devices: roster.devices.filter((d) => !onRevokedKey(d, gone)),
-		revoked: roster.revoked,
+		...roster,
+		devices: roster.devices.filter((d) => !onRevokedKey(d, gone, roster.records ?? [])),
 		revokedKeys,
 	};
 }
 
 /** Merge two rosters. Same convergence guarantees as the entries merge. */
 export function mergeRosters(a: RosterPayload, b: RosterPayload): RosterPayload {
-	return withRevokedKeys(toPayload(mergeReplicas(toReplica(a), toReplica(b))), [
-		...(a.revokedKeys ?? []),
-		...(b.revokedKeys ?? []),
-	]);
+	const records = unionRecords(a.records ?? [], b.records ?? []);
+	return withRevokedKeys(
+		withRecords(toPayload(mergeReplicas(toReplica(a), toReplica(b))), records),
+		[...(a.revokedKeys ?? []), ...(b.revokedKeys ?? [])],
+	);
 }
 
 /** Drop device entries and tombstones stamped implausibly far in the future before merging a
@@ -198,6 +186,7 @@ export function sanitizeRemoteRoster(
 		devices: roster.devices.filter((d) => !isFutureStamp(d.hlc, now)),
 		revoked: roster.revoked.filter((t) => !isFutureStamp(t.hlc, now)),
 		...(roster.revokedKeys ? { revokedKeys: roster.revokedKeys } : {}),
+		...(roster.records ? { records: roster.records } : {}),
 	};
 }
 
@@ -212,77 +201,76 @@ export function mergeRemoteRoster(
 }
 
 /**
- * Verify a REMOTELY-received roster's device entries before merge (Item A). Drops entries that fail
+ * Judge a REMOTELY-received roster's device entries before merge (Item A). Drops entries that fail
  * Ed25519 verification or violate the TOFU id->key binding, so a compromised member cannot
  * impersonate another device (rewrite its entry with a different key). `isSigValid` is the
  * host-computed signature verdict for a signed entry (the Ed25519 verify runs in the crypto host
  * over `canonicalRosterEntry`; core stays pure/sync). Rules:
  *  - A device we already know as signing (its id has an established `sigKey`) MUST re-present the
  *    same `sigKey` with a valid signature: no key swap (impersonation) and no downgrade to unsigned.
- *  - An id not yet established accepts an unsigned entry (verify-if-present, phase-1 rollout); a
- *    signed one is validated. (The phase-1 establishment window is closed by phase 2 "require".)
+ *  - An id not yet established accepts an unsigned entry until `require.signatures`; a signed one
+ *    is validated.
  *  - A revoked (locally-tombstoned) id is dropped: gossip cannot re-add a removed device (B1).
- *    Combined with the sticky liveness in `liveDevices`, a tombstoned id stays dead for good.
- *  - A brand-new (never-seen) id carrying an `admission` is admitted only if `isAdmissionValid`
- *    (the admitting member's password-derived admission key verifies it) - closing rogue-injection.
- *    A new id with no admission is tolerated in phase 1; phase-2 "require" flips that off (#4).
- *  - Tombstones pass through untouched: revocation stays member-level authority.
- * Hosts run this before mergeRemoteRoster. See docs/p2p-sync-revocation-hardening.md.
+ *  - A brand-new id is let in when `isAdmitted` (a record under a key this device trusts names
+ *    it). Without one it is let in until `require.admission`, and then waits instead: it is
+ *    returned in `waiting`, never dropped, so it can be let in once this device can check it.
+ *  - The legacy per-device `admission` field is never checked: released builds drop an admitted
+ *    entry once it is re-stamped, and nothing here repeats that.
+ *  - Tombstones and records pass through: records are judged by the caller, revocation stays
+ *    member-level authority.
+ * See docs/p2p-sync-revocation-hardening.md, "Group admission key".
  */
-export function verifyRemoteRoster(
+export function splitRemoteRoster(
 	local: RosterPayload,
 	remote: RosterPayload,
 	isSigValid: (entry: RosterEntry) => boolean,
-	isAdmissionValid: (entry: RosterEntry) => boolean,
+	isAdmitted: (entry: RosterEntry) => boolean,
 	require: { signatures?: boolean; admission?: boolean } = {},
-): RosterPayload {
+): { roster: RosterPayload; waiting: RosterEntry[] } {
 	const anchored = new Map<string, string>(); // known id -> its established (first-seen) sigKey
 	for (const d of local.devices) if (d.sigKey) anchored.set(d.id, d.sigKey);
+	// Known by id AND key: an id that comes back under another key is a new device, whatever its id.
+	const knownKey = new Map(local.devices.map((d) => [d.id, d.publicKey]));
 	const tombstoned = new Set(local.revoked.map((t) => t.id)); // revoked ids stay dead (B1)
-	const known = new Map(local.devices.map((d) => [d.id, d]));
+	const waiting: RosterEntry[] = [];
 	const devices = remote.devices.flatMap((entry): RosterEntry[] => {
 		if (tombstoned.has(entry.id)) return [];
 		const anchor = anchored.get(entry.id);
 		if (anchor !== undefined) {
 			// Established signing device: same key + valid signature (no swap, no downgrade).
-			if (!(entry.sigKey === anchor && entry.sig !== undefined && isSigValid(entry))) return [];
-			// The signature doesn't cover the admission, and an admission keeps a revoked key alive:
-			// a changed one, or one on changed keys, counts only if it verifies. One that doesn't is
-			// dropped, never swapped for the old, so every device ends with the same entry.
-			const had = known.get(entry.id);
-			if (
-				had &&
-				sameAdmission(entry.admission, had.admission) &&
-				canonicalAdmission(entry) === canonicalAdmission(had)
-			)
-				return [entry];
-			if (entry.admission !== undefined && isAdmissionValid(entry)) return [entry];
-			const { admission: _changed, ...rest } = entry;
-			return [rest];
+			return entry.sigKey === anchor && entry.sig !== undefined && isSigValid(entry) ? [entry] : [];
 		}
-		// Brand-new id: self-sign + admission gates. Verify-if-present in phase 1; the `require` flags
-		// (from core flags.json) flip enforcement on in phase 2.
 		if (entry.sigKey !== undefined && entry.sig !== undefined) {
 			if (!isSigValid(entry)) return [];
 		} else if (require.signatures) {
-			return []; // phase-2: reject an unsigned new id
+			return [];
 		}
-		if (entry.admission !== undefined) return isAdmissionValid(entry) ? [entry] : [];
-		// phase-1: tolerate; phase-2: reject an unadmitted new id
-		return require.admission ? [] : [entry];
+		const known = knownKey.get(entry.id) === entry.publicKey;
+		if (known || isAdmitted(entry) || !require.admission) return [entry];
+		waiting.push(entry);
+		return [];
 	});
 	return {
-		devices,
-		revoked: remote.revoked,
-		...(remote.revokedKeys ? { revokedKeys: remote.revokedKeys } : {}),
+		roster: {
+			devices,
+			revoked: remote.revoked,
+			...(remote.revokedKeys ? { revokedKeys: remote.revokedKeys } : {}),
+			...(remote.records ? { records: remote.records } : {}),
+		},
+		waiting,
 	};
 }
 
-// A copy from before stable signatures is the same admission, or devices would part ways for good.
-const sameAdmission = (a: RosterEntry["admission"], b: RosterEntry["admission"]) =>
-	a?.by === b?.by &&
-	a?.sig === b?.sig &&
-	(!a?.stableSig || !b?.stableSig || a.stableSig === b.stableSig);
+/** `splitRemoteRoster` without the devices that wait. */
+export function verifyRemoteRoster(
+	local: RosterPayload,
+	remote: RosterPayload,
+	isSigValid: (entry: RosterEntry) => boolean,
+	isAdmitted: (entry: RosterEntry) => boolean,
+	require: { signatures?: boolean; admission?: boolean } = {},
+): RosterPayload {
+	return splitRemoteRoster(local, remote, isSigValid, isAdmitted, require).roster;
+}
 
 /** Enroll (or re-enroll) a device. The entry must carry a freshly stamped hlc. */
 export function addDevice(roster: RosterPayload, device: RosterEntry): RosterPayload {
@@ -320,13 +308,14 @@ export function alsoRemoved(roster: RosterPayload, id: string): RosterEntry[] {
 	const target = active.find((d) => d.id === id);
 	if (!target) return [];
 	const keys = new Set(keysOf(target));
-	return active.filter((d) => d.id !== id && onRevokedKey(d, keys));
+	return active.filter((d) => d.id !== id && onRevokedKey(d, keys, roster.records ?? []));
 }
 
 /** The currently active member devices (not revoked). */
 export function activeDevices(roster: RosterPayload): RosterEntry[] {
 	const gone = new Set(roster.revokedKeys ?? []);
-	return liveDevices(toReplica(roster)).filter((d) => !onRevokedKey(d, gone));
+	const records = roster.records ?? [];
+	return liveDevices(toReplica(roster)).filter((d) => !onRevokedKey(d, gone, records));
 }
 
 /** Active devices' sigKeys, canonical and deduplicated: who a mailbox should list. */

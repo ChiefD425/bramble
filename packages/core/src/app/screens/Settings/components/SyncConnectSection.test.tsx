@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SyncEvent } from "../../../../adapters/shell";
 import { type Platform, PlatformProvider } from "../../../../context/PlatformContext";
@@ -20,6 +20,8 @@ const h = vi.hoisted(() => ({
 	verifyMasterPassword: vi.fn(),
 	setMeta: vi.fn(async () => {}),
 	removeMeta: vi.fn(async () => {}),
+	confirmSyncPassword: vi.fn(async (_p: string) => false),
+	removeWaitingDevice: vi.fn(async (_id: string) => {}),
 }));
 vi.mock("../../../../hooks/useVault", () => ({
 	useVault: () => ({ hasPasswordSlot: h.hasPasswordSlot }),
@@ -27,6 +29,8 @@ vi.mock("../../../../hooks/useVault", () => ({
 		inviteDevice: h.inviteDevice,
 		removeDevice: vi.fn(),
 		verifyMasterPassword: h.verifyMasterPassword,
+		confirmSyncPassword: h.confirmSyncPassword,
+		removeWaitingDevice: h.removeWaitingDevice,
 	}),
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => h.navigate }));
@@ -57,6 +61,8 @@ beforeAll(() => {
 function mount(
 	opts: {
 		group?: unknown;
+		/** Other stored values, by key (the admission state, the waiting list). */
+		meta?: Record<string, unknown>;
 		syncDevicePublicKey?: () => Promise<string>;
 		synced?: SyncedSettingsAccess;
 		syncNow?: () => Promise<void>;
@@ -81,9 +87,10 @@ function mount(
 			approveEnrollment,
 			stopEnrollInvite: async () => {},
 			syncDevicePublicKey: opts.syncDevicePublicKey ?? (async () => "me"),
+			stopSyncSpike: async () => {},
 		},
 		storage: {
-			getMeta: async (k: string) => (k === "sync.group" ? opts.group : undefined),
+			getMeta: async (k: string) => (k === "sync.group" ? opts.group : opts.meta?.[k]),
 			setMeta: h.setMeta,
 			removeMeta: h.removeMeta,
 			subscribeMeta: () => () => {},
@@ -451,5 +458,118 @@ describe("removing a device", () => {
 		fireEvent.click(await screen.findByRole("button", { name: "Remove tablet" }));
 		await screen.findByRole("button", { name: "Remove" });
 		expect(screen.queryByText(/This also removes/)).toBeNull();
+	});
+});
+
+describe("what each device needs", () => {
+	const device = (id: string, publicKey: string, label: string) => ({
+		id,
+		publicKey,
+		label,
+		addedAt: 1,
+		hlc: { wall: 1, counter: 0, node: id },
+	});
+	const laptop = device("d1", "me", "Laptop");
+	const phone = device("d2", "pk-phone", "Phone");
+	const tablet = device("d3", "pk-tablet", "Tablet");
+	const admit = (key: string, ...entries: ReturnType<typeof device>[]) => ({
+		kind: "admit",
+		key,
+		devices: entries.map((e) => ({ id: e.id, publicKey: e.publicKey, addedAt: e.addedAt })),
+		sig: "s",
+	});
+	const group = (records: unknown[] = []) => ({
+		groupKey: "k",
+		roster: { devices: [laptop, phone], revoked: [], records },
+	});
+	const keyed = { "sync.admission": { slotId: "s", key: "K", previous: [] } };
+
+	it("says when a synced vault has no master password", async () => {
+		h.hasPasswordSlot = false;
+		mount({ group: group() });
+		await screen.findByText(
+			"This vault has no master password. Turn one on to let new devices sync here.",
+		);
+	});
+
+	it("asks for the master password when this device has no key", async () => {
+		mount({ group: group() });
+		await screen.findByText("Enter your master password to finish securing sync");
+	});
+
+	it("turns a waiting device away", async () => {
+		mount({
+			group: group(),
+			meta: { "sync.waiting": [{ entry: tablet, records: [], at: Date.now() }] },
+		});
+		await screen.findByText("Tablet is waiting to sync with this device");
+		fireEvent.click(screen.getByRole("button", { name: "Remove Tablet" }));
+		await waitFor(() => expect(h.removeWaitingDevice).toHaveBeenCalledWith(tablet.id));
+	});
+
+	it("names a device that is waiting", async () => {
+		mount({
+			group: group(),
+			meta: { "sync.waiting": [{ entry: tablet, records: [], at: Date.now() }] },
+		});
+		await screen.findByText("Tablet is waiting to sync with this device");
+	});
+
+	it("says when a waiting device uses another password", async () => {
+		const waiting = [{ entry: tablet, records: [admit("J", tablet)], at: Date.now() }];
+		mount({ group: group(), meta: { ...keyed, "sync.waiting": waiting } });
+		await screen.findByText(
+			"Added from a device using a different master password. Make the passwords match.",
+		);
+	});
+
+	it("says when a waiting device has no record", async () => {
+		mount({
+			group: group(),
+			meta: { ...keyed, "sync.waiting": [{ entry: tablet, records: [], at: Date.now() }] },
+		});
+		await screen.findByText(
+			"Added by an older version of Bramble. Update that device, then enter your master password on it.",
+		);
+	});
+
+	it("says when this device's password is old", async () => {
+		const moved = { kind: "link", from: "K", to: "K2", sig: "s" };
+		mount({ group: group([admit("K", laptop, phone), moved]), meta: keyed });
+		await screen.findByText(
+			"Your master password was changed on another device. Change it here too.",
+		);
+	});
+
+	it("tags a device no record admits", async () => {
+		mount({ group: group([admit("K", laptop)]), meta: keyed });
+		await screen.findByText("Phone");
+		expect(screen.getAllByText("Not confirmed")).toHaveLength(1);
+	});
+
+	it("a wrong password is refused and derives nothing", async () => {
+		mount({ group: group() });
+		fireEvent.click(await screen.findByRole("button", { name: "Enter master password" }));
+		fireEvent.change(screen.getByLabelText("Master password"), { target: { value: "wrong" } });
+		fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+		await screen.findByText("Incorrect master password");
+		expect(h.confirmSyncPassword).toHaveBeenCalledWith("wrong");
+	});
+
+	it("disconnecting forgets the admission state and the waiting list", async () => {
+		mount({ group: group(), meta: keyed });
+		fireEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Confirm disconnect" }));
+		await vi.waitFor(() =>
+			expect(h.removeMeta.mock.calls.map((c) => (c as unknown[])[0])).toEqual(
+				expect.arrayContaining(["sync.group", "sync.admission", "sync.waiting"]),
+			),
+		);
+	});
+
+	it("a device admitted elsewhere no longer shows as waiting", async () => {
+		mount({ group: group(), meta: { "sync.waiting": [{ entry: phone, records: [], at: 1 }] } });
+		await screen.findByText("Laptop");
+		expect(screen.queryByText("Phone is waiting to sync with this device")).toBeNull();
 	});
 });

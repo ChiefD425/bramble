@@ -184,8 +184,9 @@ closure, merging a sequence of deltas reaches the same state as merging the send
 states, and a property test in the style of `vault-merge.property.test.ts` should pin exactly
 that.
 
-The server sets a message's **recipients** at post time: every active member except the sender
-(or, for a targeted snapshot, the members it names). A member deactivated or removed later has its
+Every post names its **recipients**: the other devices in the sender's roster (or, for a targeted
+snapshot, the members it names), never the server's list. The server delivers to those of them that
+are active at post time. A member deactivated or removed later has its
 pending deliveries dropped.
 
 **As built** (`sync/mailbox/plaintext.ts`, `delta.ts`), a message seals one of three plaintexts,
@@ -300,16 +301,19 @@ The blob store is already content-addressed by a hash over the ciphertext
 ([file-attachments.md](file-attachments.md), "Why the hash is over ciphertext"). The mailbox's
 file side follows it:
 
-- A blob is uploaded once per mailbox, keyed by its hash, and delivered to every other active
-  member.
+- A blob is uploaded once per mailbox, keyed by its hash, and delivered to the members the
+  uploader names: the other devices in its roster, as for posts. A member downloads a blob only
+  through a delivery addressed to it, so being on the server's list gets nobody a blob.
 - **New attachments go up eagerly.** The device that attaches a file uploads the blob before
   posting the delta that names it, so recipients can fetch it as soon as they see the manifest.
 - **Everything else goes up on demand.** A delta never waits for bytes (the merge does not,
   `vault-merge.ts:154-157`), so a member can pass on a file record whose bytes it lacks, for
   example one it learned over P2P from a device without the mailbox. Each active member lists the
-  hashes its manifest names but its blob store lacks (a "want"), and any member holding a wanted
-  hash uploads it. Switching the mailbox on therefore uploads nothing historical: storage holds
-  only what some device is actually missing.
+  hashes its manifest names but its blob store lacks (a "want"). The inbox tells every other
+  member who wants which hash, held or not, while the wanter has no delivery for it, and a member
+  holding it uploads it for those wanters its roster holds. For a hash the mailbox already holds,
+  that upload only adds the delivery. Switching the mailbox on therefore uploads nothing
+  historical: storage holds only what some device is actually missing.
 - A member that already holds that hash acknowledges without downloading. Content addressing
   makes that check free.
 - Deletion and retention work as for messages.
@@ -380,8 +384,10 @@ carries a client-chosen message id, so a replayed post deduplicates.
 
 **Eligibility mirrors the roster.** Whenever an active member sees the roster change, it
 reconciles the server's eligible list: add active `sigKey`s that are missing, remove revoked
-ones. Changing the list must be signed by an active member, so only the group admits anyone, and
-a device can activate only a `sigKey` already eligible. The first device creates the mailbox and
+ones. Changing the list must be signed by an active member, and a device can activate only a
+`sigKey` already eligible. That keeps strangers off the list but not a compromised member's own
+key, so the list decides nothing: a key no roster holds is sent nothing while it is listed, and
+the next reconcile removes it. The first device creates the mailbox and
 lists every active roster device as eligible at once (their `sigKey`s are in the roster, so they
 need not be online). A roster entry with no `sigKey` cannot be eligible until that device updates.
 
@@ -575,7 +581,8 @@ bramble-mailbox/v1\n<METHOD>\n<path and query>\n<time>\n<content sha256>
 ```
 
 A clock outside the window gets `401 stale_time` with `serverTime`, so the client can correct and
-retry. A private server also wants `x-bramble-token`.
+retry. A private server also wants `x-bramble-token`, and answers `403 token_required` without
+it, before reading the signature.
 
 Three rules the clients rely on:
 
@@ -848,6 +855,9 @@ Worker and hands off to Stripe or BTCPay). No app sells anything in-app.
     `{ kind: "custom", url, token? }`), and the per-device opt-out is `pref.mailboxOff:<vaultId>`.
   - The status of the last round is `mailbox.status:<vaultId>`, which the Sync tab's Mailbox card
     and the devices list's check-ins read.
+  - A round a private server refuses for its token records `token_required`, so the card names
+    the token ("The server didn't accept the access token") rather than reading as unreachable
+    (`retry`).
   - The hosted kind exists but is off (`mailboxHosted` capability) until the hosted service
     ships, so the card opens with its server field under Advanced.
 - **Verifying.** Signatures and roster entries are verified in the crypto host (`SYNC_SIG_VERIFY`,
@@ -933,10 +943,16 @@ The Node server (built; `pnpm --filter bramble-mailbox-server start`, see
 - `PORT`: default 7401.
 - `DATA_DIR`: where `mailbox.db` and the bodies live; default `./data`.
 - `MAILBOX_TOKEN`: optional; when set, every `/v1` request must carry it. This is the private
-  mode, as `RELAY_TOKEN` is for the relay.
+  mode, as `RELAY_TOKEN` is for the relay. It rides the synced `pref.mailbox` setting, so every
+  device of the group has it, a removed one too: rotating it is how a removed device is kept off
+  the server. Rotate in the app first, then on the server: the driver's last round on the old
+  settings (`lastRound`) carries the change to devices that only meet through the mailbox.
+- `MAILBOX_TOKEN_FILE`: the token from a file instead (Docker secrets, systemd credentials), so
+  it stays out of the environment; not both.
 - `RETENTION_MAX_DAYS`: default 365.
 - `QUOTA_BYTES`: per mailbox; unset means no limit.
-- `STORAGE=s3`, with its S3 settings, arrives with the Docker image (Plan 4).
+- `STORAGE=s3`, with its S3 settings, is still to come (Plan 4). The Docker image
+  (`services/mailbox/Dockerfile`) stores on disk.
 
 There is no `TRUST_PROXY`: the server never reads a client address. It contains no billing code,
 no account numbers and no ALTCHA (the token or a private network is the gate).

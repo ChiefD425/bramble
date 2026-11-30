@@ -1,9 +1,9 @@
 Novità di questa versione:
 
-- Il blocco automatico dell'app non blocca più il riempimento automatico, che dispone di un proprio timer e lo riavvia a ogni riempimento.
-- Con l'opzione Verifica password nelle violazioni attiva, Bramble ora controlla in background tutti gli accessi, non solo quelli aperti, e ogni accesso mostra quando è stato controllato l'ultima volta.
-- Duplica un elemento o allega un file dal relativo menu ⋮ nell'elenco.
-- Una cassaforte che non si può aprire può ora essere eliminata dall'elenco delle casseforti, senza la relativa password, scegliendo Eliminare una cassaforte.
-- Le copie ora vengono cancellate dopo il tempo impostato in Impostazioni → Generali → Cancellazione automatica degli appunti, anziché sempre dopo 30 secondi.
+- L'aggiunta di un dispositivo ora verifica che entrambi i dispositivi conoscano la password principale prima che venga inviato qualsiasi dato della cassaforte.
+- Un nuovo dispositivo si sincronizza solo quando gli altri dispositivi confermano che è stato aggiunto con la password principale. Impostazioni → Sincronizzazione mostra quali dispositivi sono confermati e consente di rimuovere quello in attesa.
+- Un dispositivo che si sblocca senza la password principale la richiede una volta, in Impostazioni → Sincronizzazione, per poter verificare i nuovi dispositivi.
+- Il codice di recupero ora si chiama codice di emergenza.
+- Quando il server della casella autogestito non accetta il token di accesso, Bramble ora lo segnala.
 
 Non è necessario alcun account e tutto ciò che lascia il dispositivo è crittografato end-to-end.

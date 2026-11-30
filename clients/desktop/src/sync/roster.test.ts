@@ -530,7 +530,7 @@ describe("what the mailbox shares with P2P", () => {
 			return false;
 		};
 		const remote = { devices: [{ ...stamped, sigKey: KEY, sig: "S" }], revoked: [] };
-		const verified = await mod.mailboxVaultDeps(VAULT_A).verifyRoster(JSON.stringify(remote));
+		const verified = await mod.mailboxVaultDeps(VAULT_A).verifyRoster(JSON.stringify(remote), true);
 		expect(asked).toEqual([KEY]);
 		expect(JSON.parse(verified ?? "{}").devices ?? []).toEqual([]);
 	});
@@ -719,10 +719,10 @@ describe("addToLocalRoster", () => {
 		const mod = await loadRoster();
 
 		await mod.addToLocalRoster(VAULT_A, {
-			...member("laptop", "attackerpub"),
-			hlc: { wall: 9, counter: 0, node: "x" },
+			devices: [{ ...member("laptop", "attackerpub"), hlc: { wall: 9, counter: 0, node: "x" } }],
+			revoked: [],
 		});
-		await mod.addToLocalRoster(VAULT_A, member("phone", "phonepub"));
+		await mod.addToLocalRoster(VAULT_A, { devices: [member("phone", "phonepub")], revoked: [] });
 
 		const group = h.meta.get(`sync.group:${VAULT_A}`) as {
 			roster: { devices: { publicKey: string }[] };
@@ -992,10 +992,10 @@ describe("addToLocalRoster", () => {
 		const mod = await loadRoster();
 
 		await mod.addToLocalRoster(VAULT_A, {
-			...member("laptop", "attackerpub"),
-			hlc: { wall: 9, counter: 0, node: "x" },
+			devices: [{ ...member("laptop", "attackerpub"), hlc: { wall: 9, counter: 0, node: "x" } }],
+			revoked: [],
 		});
-		await mod.addToLocalRoster(VAULT_A, member("phone", "phonepub"));
+		await mod.addToLocalRoster(VAULT_A, { devices: [member("phone", "phonepub")], revoked: [] });
 
 		const group = h.meta.get(`sync.group:${VAULT_A}`) as {
 			roster: { devices: { publicKey: string }[] };

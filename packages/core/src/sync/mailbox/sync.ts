@@ -16,7 +16,7 @@ import {
 	refusal,
 	requestSnapshot,
 } from "./send";
-import { forgetStrangers, type MailboxState, type MailboxStateStore } from "./state";
+import { forgetStrangers, type MailboxState, type MailboxStateStore, retryRefused } from "./state";
 
 export type MailboxStatus =
 	| "synced"
@@ -25,16 +25,18 @@ export type MailboxStatus =
 	| "collect_only"
 	| "quota_exceeded"
 	| "account_required"
-	| "account_unknown";
+	| "account_unknown"
+	| "token_required";
 
 /** Activation, where a hosted mailbox that can't be created yet says why instead of failing. */
 async function activate(
 	ctx: MailboxContext,
 	state: MailboxState,
 	roster: RosterPayload,
+	waiting: string[] = [],
 ): Promise<"active" | "waiting" | "account_required" | "account_unknown"> {
 	try {
-		return await ensureActive(ctx, state, roster);
+		return await ensureActive(ctx, state, roster, waiting);
 	} catch (err) {
 		if (
 			err instanceof MailboxApiError &&
@@ -68,7 +70,7 @@ export function mailboxSync(
 
 	async function round(state: MailboxState): Promise<MailboxStatus> {
 		let local = await ctx.vault.readLocal();
-		const joined = await activate(ctx, state, local.roster);
+		const joined = await activate(ctx, state, local.roster, local.waiting);
 		if (joined !== "active") return joined;
 		// A new number the service refuses leaves the mailbox on its old account: this round still runs.
 		const account = await ensureAccount(ctx, state);
@@ -87,30 +89,31 @@ export function mailboxSync(
 
 		if (state.catchUp) {
 			await posting(async () => {
-				await requestSnapshot(ctx, state, null);
+				await requestSnapshot(ctx, state, null, local.roster);
 				state.catchUp = false;
 			});
 		}
 		const drain = await drainInbox(ctx, state);
 		if (drain.deactivated) {
 			// Removed, or an old deactivation replayed: activate again and finish next round.
-			await activate(ctx, state, local.roster);
+			await activate(ctx, state, local.roster, local.waiting);
 			return "retry";
 		}
 		if (drain.interrupted) return "retry";
 
 		local = await ctx.vault.readLocal();
 		forgetStrangers(state, activeSigKeys(local.roster));
+		retryRefused(state, activeSigKeys(local.roster));
 		for (const sender of [...state.gaps]) {
 			await posting(async () => {
-				await requestSnapshot(ctx, state, sender);
+				await requestSnapshot(ctx, state, sender, local.roster);
 				state.gaps = state.gaps.filter((g) => g !== sender);
 			});
 		}
 		// A device revoked in what was just merged leaves before this round sends anything.
-		if (drain.held === 0) await pruneMembers(ctx, state, local.roster);
+		if (drain.held === 0) await pruneMembers(ctx, state, local.roster, local.waiting);
 		await posting(() => answerRequests(ctx, state, local));
-		await uploadWanted(ctx, drain.wanted);
+		await uploadWanted(ctx, drain.wanted, local.roster);
 		const posted = refused ?? (await postChanges(ctx, state, local));
 		await store.save(state);
 		await posting(() => compact(ctx, state, local));
@@ -119,7 +122,7 @@ export function mailboxSync(
 
 		// After a full merge, so a roster entry that rode a delta is known before membership is judged.
 		const clean = drain.held === 0 && (posted === "posted" || posted === "nothing");
-		if (clean && !refused) await reconcileMembers(ctx, state, local.roster);
+		if (clean && !refused) await reconcileMembers(ctx, state, local.roster, local.waiting);
 		const outcome = refused ?? posted;
 		if (account === "unknown") return "account_unknown";
 		if (account === "full") return "quota_exceeded";
@@ -131,6 +134,8 @@ export function mailboxSync(
 		try {
 			return await round(state);
 		} catch (err) {
+			// Your own server wants an access token this group doesn't send: say so, not "can't reach".
+			if (err instanceof MailboxApiError && err.code === "token_required") return "token_required";
 			console.warn("[mailbox] sync stopped; the next one retries:", err);
 			return "retry";
 		} finally {
