@@ -239,6 +239,7 @@ import {
 	emptyEntriesPayload,
 	ensureDeviceId,
 	type FileRecord,
+	formatHlc,
 	type Hlc,
 	type HybridClock,
 	liveFiles,
@@ -278,6 +279,7 @@ import {
 	type AttachInput,
 	createFileMutations,
 	type FileMeta,
+	type ScrubOutcome,
 	sealAttachment,
 } from "../vault/file-mutations";
 import { publishToPlatform } from "../vault/publish-index";
@@ -298,6 +300,7 @@ import {
 	upsertRecoverySlot,
 	type WebauthnKeyMeta,
 } from "../vault/slot-policy";
+import { TRANSFER_LANDED_KEY, TRANSFER_OUT_KEY } from "../vault/transfer";
 import { visibleEntries } from "../vault/visible";
 import {
 	createPrfCredential,
@@ -387,6 +390,8 @@ export interface DiskVault {
 	conflicted: number;
 	/** Entries that won't open. */
 	unreadable: number;
+	/** Each entry's stamp, by id. */
+	stamps: ReadonlyMap<string, Hlc>;
 }
 
 export interface VaultActions {
@@ -394,6 +399,9 @@ export interface VaultActions {
 	 * caught up through React state yet (restore's first vault). Omit it to unlock the active one. */
 	unlock(password: string, vaultId?: string): Promise<void>;
 	lock(): Promise<void>;
+	/** Lock the open vault and select another, landing on its unlock screen. Never opens the other
+	 * first: one vault's key at a time. See docs/multiple-vaults.md "Switching from the header". */
+	switchVault(id: string): Promise<void>;
 	/** Creates a new vault (parallel to any existing ones) and returns its initial plaintext recovery code (shown once). */
 	createVault(password: string, label?: string): Promise<string>;
 	/**
@@ -439,7 +447,8 @@ export interface VaultActions {
 	 * Attach a file to an entry, or to none for a standalone Files item. Rejects where the
 	 * platform has no file adapter, so check `canAttachFiles` first.
 	 */
-	attachFile(input: AttachInput): Promise<void>;
+	/** Attach a file; resolves to what scrubbing its metadata came to, when that was asked. */
+	attachFile(input: AttachInput): Promise<ScrubOutcome | null>;
 	/** Tombstone an attachment. Its blob stays until a sweep collects it. */
 	detachFile(fileId: string): Promise<void>;
 	/** Rename an attachment. Reseals metadata only; no bytes move. */
@@ -487,6 +496,10 @@ export interface VaultActions {
 	deleteEntry(id: string): Promise<void>;
 	/** Delete a bulk selection in one write. Each id is tombstoned, as with `deleteEntry`. */
 	deleteEntries(ids: string[]): Promise<void>;
+	/** Delete each entry still at the stamp given for it (id to `formatHlc`); one edited since, or in a
+	 * conflict, stays.
+	 * Resolves with how many went. A move between vaults finishing in its source. */
+	deleteEntriesIfUnchanged(expected: ReadonlyMap<string, string>): Promise<number>;
 	/**
 	 * Archive or restore a selection in one write. Reversible and tombstone-free: the
 	 * entries stay in the vault (and in exports) but drop out of the list and of every
@@ -1284,6 +1297,16 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		setLockedByUser(true);
 	}, [crypto, autofill, closeOpenVault]);
 
+	const switchVault = useCallback(
+		async (id: string) => {
+			await lock();
+			// One render with both: the vault left never shows unmarked, and the one picked may prompt.
+			setLockedByUser(false);
+			selectVault(id);
+		},
+		[lock, selectVault],
+	);
+
 	/** Run a get() assertion over the given slots, returning the PRF secret. */
 	// Slot wrapping lives in vault/build-vault (shared with device enrollment); these
 	// bind the CryptoAdapter and keep the recovery-code normalization at the edge.
@@ -1655,8 +1678,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		return fileMutations;
 	}, [fileMutations]);
 	const attachFile = useCallback(
-		async (input: AttachInput) =>
-			commitEntries(await requireFiles().attach(snapshotEntries(), input)),
+		async (input: AttachInput) => {
+			const { entries, scrub } = await requireFiles().attach(snapshotEntries(), input);
+			commitEntries(entries);
+			return scrub;
+		},
 		[requireFiles, snapshotEntries, commitEntries],
 	);
 	const detachFile = useCallback(
@@ -1732,7 +1758,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				const sealed =
 					a.source.kind === "sealed"
 						? await storeSealedAttachment(vaultFiles.blobs, a.source)
-						: await sealAttachment(vaultFiles.sealer, { ...a, source: a.source });
+						: (await sealAttachment(vaultFiles.sealer, { ...a, source: a.source })).file;
 				files.push(
 					"item" in a.onto
 						? { sealed, item: items.indexOf(a.onto.item) }
@@ -1766,6 +1792,22 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	);
 	const deleteEntries = useCallback(
 		async (ids: string[]) => commitEntries(await mutations.removeMany(snapshotEntries(), ids)),
+		[mutations, snapshotEntries, commitEntries],
+	);
+	const deleteEntriesIfUnchanged = useCallback(
+		async (expected: ReadonlyMap<string, string>) => {
+			const current = snapshotEntries();
+			// A conflict that synced in since keeps its stamp; the delete would take the other version.
+			const conflicted = conflictsOf(current);
+			const ids = [...expected]
+				.filter(([id, hlc]) => {
+					const now = current.stamps.get(id);
+					return now !== undefined && formatHlc(now) === hlc && !conflicted.has(id);
+				})
+				.map(([id]) => id);
+			if (ids.length > 0) commitEntries(await mutations.removeMany(current, ids));
+			return ids.length;
+		},
 		[mutations, snapshotEntries, commitEntries],
 	);
 	const setEntriesArchived = useCallback(
@@ -2125,6 +2167,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			// The siblings in memory are still under the old key until that reload, so swap in the
 			// re-sealed ones now, or a failed reload lets the next write put them back on disk.
 			vaultStateRef.current = { ...vaultStateRef.current, conflicts: resealed };
+			// Sealed under the old key, a list of entries moving out would never open again.
+			if (activeId) await storage.removeMeta(TRANSFER_OUT_KEY(activeId)).catch(() => {});
 			await refreshSlotMetadata().catch(() => {});
 			await loadEntries().catch(() => {});
 			return code;
@@ -2141,6 +2185,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			storage,
 			refreshSlotMetadata,
 			loadEntries,
+			activeId,
 		],
 	);
 
@@ -2554,6 +2599,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			for (const k of PER_VAULT_PREF_KEYS) {
 				await storage.removeMeta(syncKeyFor(k, id)).catch(() => {});
 			}
+			// What it had moving out to another vault: those entries stay where they landed.
+			await storage.removeMeta(TRANSFER_OUT_KEY(id)).catch(() => {});
+			await storage.removeMeta(TRANSFER_LANDED_KEY(id)).catch(() => {});
 			// Its backup targets, and the credentials they name. The list itself is VEK-wrapped
 			// state that nothing can read once the vek is gone, but where the platform keeps
 			// credentials OUTSIDE the vault (the desktop's OS credential store) they are plaintext
@@ -2668,12 +2716,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			if (plaintext != null)
 				entries.push({ id: enc.id, ...normalizeEntryData(JSON.parse(plaintext)) });
 		});
+		const state = vaultEntriesFromPayload(payload, entries);
 		return {
 			entries,
 			files: liveFiles(payload),
 			settings: payload.settings,
-			conflicted: conflictsOf(vaultEntriesFromPayload(payload, entries)).size,
+			conflicted: conflictsOf(state).size,
 			unreadable: payload.entries.length - entries.length,
+			stamps: state.stamps,
 		};
 	}, [crypto, storage, readDecodedBlob]);
 
@@ -2683,6 +2733,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		() => ({
 			unlock,
 			lock,
+			switchVault,
 			createVault,
 			deleteVault,
 			deleteLockedVault,
@@ -2707,6 +2758,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			updateEntry,
 			deleteEntry,
 			deleteEntries,
+			deleteEntriesIfUnchanged,
 			setEntriesArchived,
 			setEntriesTags,
 			touchEntry,
@@ -2744,6 +2796,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		[
 			unlock,
 			lock,
+			switchVault,
 			createVault,
 			deleteVault,
 			deleteLockedVault,
@@ -2768,6 +2821,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			updateEntry,
 			deleteEntry,
 			deleteEntries,
+			deleteEntriesIfUnchanged,
 			setEntriesArchived,
 			setEntriesTags,
 			touchEntry,

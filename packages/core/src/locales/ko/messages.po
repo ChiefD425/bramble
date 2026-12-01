@@ -171,9 +171,21 @@ msgstr "{conflicted, plural, one {이 항목 중 #개에 동기화 충돌이 있
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {#개 선택됨} other {#개 선택됨}}"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "{count, plural, one {Copy # entry to} other {Copy # entries to}}"
+msgstr "{count, plural, one {항목 #개 복사할 위치} other {항목 #개 복사할 위치}}"
+
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "{count, plural, one {Move # entry to} other {Move # entries to}}"
+msgstr "{count, plural, one {항목 #개 이동할 위치} other {항목 #개 이동할 위치}}"
+
 #: packages/core/src/app/components/WhatsNewCard.tsx
 msgid "{count, plural, one {Show # change} other {Show # changes}}"
 msgstr "{count, plural, one {변경 사항 #개 표시} other {변경 사항 #개 표시}}"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{count} other logins use this password"
+msgstr "다른 로그인 {count}개가 이 비밀번호를 사용합니다"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{duplicates} more were already in your vault and will not be added again."
@@ -216,6 +228,10 @@ msgstr "{importedFiles, plural, one {첨부 파일 #개 추가됨} other {첨부
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "{label} is waiting to sync with this device"
 msgstr "{label}이(가) 이 기기와 동기화되기를 기다리고 있습니다."
+
+#: packages/core/src/app/components/VaultSwitcher.tsx
+msgid "{label}, switch vault"
+msgstr "{label} 보관함으로 전환"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 msgid "{moving, plural, one {Archive # entry?} other {Archive # entries?}}"
@@ -427,6 +443,7 @@ msgstr "새 로그인 추가"
 msgid "Add a tag"
 msgstr "태그 추가"
 
+#: packages/core/src/app/components/VaultSwitcher.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Add a vault"
 msgstr "저장소 추가"
@@ -648,6 +665,10 @@ msgstr "앵커"
 msgid "Another item uses this password"
 msgstr "다른 항목이 이 비밀번호를 사용합니다."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Another login uses this password"
+msgstr "다른 로그인이 이 비밀번호를 사용합니다"
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "API 키"
@@ -749,13 +770,22 @@ msgid "Attached {0}"
 msgstr "첨부된 {0}"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
 #: packages/core/src/hooks/useVault.tsx
 msgid "Attachments"
 msgstr "첨부 파일"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Attachments can't move from this app yet. Keep a copy here instead."
+msgstr "첨부 파일은 아직 이 앱 밖으로 이동할 수 없습니다. 대신 여기에 사본을 보관하세요."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Attachments ready to add to entries you already have"
 msgstr "기존 항목에 추가할 수 있는 첨부 파일"
+
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Attachments stay in {here}."
+msgstr "첨부 파일은 {here}에 남아 있습니다."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Authenticator key"
@@ -858,6 +888,10 @@ msgstr "계속하기 전에 세 가지가 변경되며 어느 것도 되돌릴 �
 msgid "Bell"
 msgstr "종"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Berry"
+msgstr "베리"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Bicycle"
 msgstr "자전거"
@@ -877,6 +911,10 @@ msgstr "지금 차단"
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
 msgid "Block screenshots"
 msgstr "스크린샷 차단"
+
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Bold"
+msgstr "굵게"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Book"
@@ -1006,6 +1044,10 @@ msgstr "브라우저 확장 프로그램"
 msgid "Bucket"
 msgstr "버킷"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Bulleted list"
+msgstr "글머리 기호 목록"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Butterfly"
 msgstr "나비"
@@ -1036,6 +1078,7 @@ msgstr "이 코드를 저장할 수 없습니다."
 msgid "Can't use {0}: {1}"
 msgstr "{0} 사용할 수 없습니다: {1}"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
 #: packages/core/src/app/components/PasswordGenerator.tsx
 #: packages/core/src/app/components/SshAgentRequests.tsx
 #: packages/core/src/app/components/ui/confirm-dialog.tsx
@@ -1152,9 +1195,17 @@ msgstr "유출 검사 완료: {when}"
 msgid "Checked for breaches just now"
 msgstr "방금 유출 검사 완료"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Checking for breaches…"
+msgstr "유출 여부 확인 중…"
+
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checking…"
 msgstr "확인 중…"
+
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Checklist"
+msgstr "체크리스트"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Choose a .bramble file"
@@ -1238,6 +1289,10 @@ msgstr "클라우드"
 msgid "Cloud backups"
 msgstr "클라우드 백업"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Code"
+msgstr "코드"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Code from the desktop app"
@@ -1250,6 +1305,10 @@ msgstr "코드 스캔됨"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Codes are short-lived on purpose. Generate a new one when your other device is ready to scan it."
 msgstr "코드는 원래 짧은 시간 동안만 유효합니다. 다른 기기에서 스캔할 준비가 되면 새 코드를 생성하십시오."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Color"
+msgstr "색상"
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Combine into one"
@@ -1432,6 +1491,22 @@ msgstr "복사됨"
 msgid "Copied {copied}"
 msgstr "{copied} 복사됨"
 
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}"
+msgstr "{into}에 복사됨"
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}, without attachments. Everything is still in {from}."
+msgstr "첨부 파일 없이 {into}에 복사했습니다. 모든 항목은 여전히 {from}에 있습니다."
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}. Attachments stayed in {from}."
+msgstr "{into}에 복사했습니다. 첨부 파일은 {from}에 남아 있습니다."
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}. They're still in {from} too."
+msgstr "{into}에 복사했습니다. {from}에도 그대로 있습니다."
+
 #: packages/core/src/app/components/AliasGenerator.tsx
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/components/PasswordGenerator.tsx
@@ -1502,6 +1577,10 @@ msgstr "데스크톱 앱에 연결할 수 없습니다."
 msgid "Could not sync with the desktop app."
 msgstr "데스크톱 앱과 동기화할 수 없습니다."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Couldn't check for breaches"
+msgstr "유출 여부를 확인할 수 없습니다"
+
 #. placeholder {0}: (e as Error).message
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Couldn't export the backup: {0}"
@@ -1539,6 +1618,10 @@ msgstr "2FA 코드를 저장하지 못했습니다. 다시 시도해 주세요."
 #: packages/core/src/hooks/useVault.tsx
 msgid "Couldn't save the master password. Please try again."
 msgstr "마스터 비밀번호를 저장할 수 없습니다. 다시 시도해 주세요."
+
+#: packages/core/src/app/components/VaultSwitcher.tsx
+msgid "Couldn't switch vaults."
+msgstr "저장소를 전환할 수 없습니다."
 
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Couldn't unlock the vault."
@@ -1606,8 +1689,8 @@ msgstr "{0} 생성됨"
 
 #. placeholder {0}: formatDate(v.createdAt)
 #: packages/core/src/app/components/VaultChoiceList.tsx
-msgid "Created on {0}"
-msgstr "{0}에 생성됨"
+#~ msgid "Created on {0}"
+#~ msgstr "{0}에 생성됨"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Creating…"
@@ -1863,6 +1946,10 @@ msgstr "복제"
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Duplicate entry"
 msgstr "항목 복제"
+
+#: packages/core/src/app/components/EntryRow.tsx
+msgid "Easy to guess"
+msgstr "추측하기 쉬움"
 
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -2151,6 +2238,10 @@ msgstr "꽃"
 msgid "Folder"
 msgstr "폴더"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Formatting"
+msgstr "서식"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Frequency"
 msgstr "빈도"
@@ -2246,6 +2337,10 @@ msgstr "모자"
 msgid "Have a pairing code from another device? Add a vault and choose \"Join a device\" to sync its vault onto this one. Once enrolled, devices sync automatically in the background while unlocked, no button or window needed."
 msgstr "다른 기기에서 받은 페어링 코드가 있습니까? 보관함을 추가하고 '기기 연결'을 선택하여 그 보관함을 이 기기로 동기화하십시오. 등록 후에는 잠금 해제된 상태에서 백그라운드로 자동 동기화되며 버튼이나 창이 필요하지 않습니다."
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Heading"
+msgstr "제목"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Headphones"
 msgstr "헤드폰"
@@ -2307,6 +2402,10 @@ msgstr "패스키 {passkeys}개 보유"
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Holds a passkey"
 msgstr "패스키 1개 보유"
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Honey"
+msgstr "허니"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Horse"
@@ -2458,6 +2557,10 @@ msgstr "표시된 버전에는 없는 패스키를 하나 보유하고 있습니
 msgid "it's in an old encrypted format"
 msgstr "오래된 암호화 형식입니다."
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Italic"
+msgstr "기울임꼴"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "item"
 msgstr "항목"
@@ -2499,6 +2602,10 @@ msgstr "보관함 연결"
 #: packages/core/src/hooks/useVault.tsx
 msgid "KDBX export isn't available here."
 msgstr "KDBX 내보내기는 여기에서 사용할 수 없습니다."
+
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Keep a copy in {here}"
+msgstr "{here}에 복사본 보관"
 
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Keep both"
@@ -2607,6 +2714,10 @@ msgstr "나중에"
 msgid "Latest only"
 msgstr "최신 항목만"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Leaf"
+msgstr "리프"
+
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 #: packages/core/src/app/screens/Settings/components/AboutSection.tsx
 msgid "Leave a review"
@@ -2646,6 +2757,7 @@ msgstr "라이트"
 msgid "Light bulb"
 msgstr "전구"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -2780,6 +2892,26 @@ msgstr "마스터 비밀번호가 변경되었습니다."
 msgid "Matching tags"
 msgstr "일치하는 태그"
 
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: couldn't read the file."
+msgstr "메타데이터 유지됨: 파일을 읽을 수 없었습니다."
+
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: the file is encrypted."
+msgstr "메타데이터 유지됨: 파일이 암호화되어 있습니다."
+
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: the file is signed."
+msgstr "메타데이터 유지됨: 파일이 서명되어 있습니다."
+
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: this file type isn't supported yet."
+msgstr "메타데이터 유지됨: 이 파일 형식은 아직 지원되지 않습니다."
+
+#: packages/core/src/app/screens/Settings/components/MiscSection.tsx
+msgid "Misc"
+msgstr "기타"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Mode"
 msgstr "모드"
@@ -2804,9 +2936,25 @@ msgstr "달"
 msgid "More options"
 msgstr "추가 옵션"
 
+#: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+msgid "Move"
+msgstr "이동"
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Move this line to the top of ~/.ssh/config"
 msgstr "이 줄을 ~/.ssh/config 맨 위로 이동"
+
+#: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+msgid "Move to another vault"
+msgstr "다른 보관함으로 이동"
+
+#: packages/core/src/app/bulk-actions/move.tsx
+msgid "Move to vault"
+msgstr "보관함으로 이동"
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Moved to {into}"
+msgstr "{into}에 이동됨"
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Moves {browserName}'s entries and files into {desktopName}. Exact duplicates are skipped; near-duplicates are held for you to review."
@@ -3009,6 +3157,10 @@ msgstr "사용 가능한 정보가 전달되지 않았습니다. 대신 해당 �
 msgid "Nothing was linked."
 msgstr "연결된 항목이 없습니다."
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Numbered list"
+msgstr "번호 매기기 목록"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Octopus"
 msgstr "Octopus"
@@ -3196,6 +3348,7 @@ msgstr "유료 시간 종료: {date}"
 msgid "Pair with another device"
 msgstr "다른 기기와 페어링"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Pairing code"
 msgstr "페어링 코드"
@@ -3403,6 +3556,10 @@ msgstr "키 입력…"
 msgid "Press the new shortcut"
 msgstr "새 단축키 입력"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Preview"
+msgstr "미리보기"
+
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "private key"
 msgstr "개인 키"
@@ -3574,6 +3731,10 @@ msgstr "URL 제거"
 msgid "Removed tag {removed}. {0} tags."
 msgstr "{removed} 태그를 제거했습니다. {0}개 태그."
 
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
+msgid "Removes location, device and author details from files you attach."
+msgstr "첨부하는 파일에서 위치, 기기 및 작성자 정보를 제거합니다."
+
 #: packages/core/src/app/bulk-actions/tags.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -3637,6 +3798,10 @@ msgstr "재설정"
 msgid "Resetting invalidates your old code."
 msgstr "재설정하면 이전 코드가 무효화됩니다."
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Resolve sync conflicts first, or keep a copy here."
+msgstr "동기화 충돌을 먼저 해결하거나 여기에 복사본을 보관하십시오."
+
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore"
@@ -3694,6 +3859,10 @@ msgstr "로켓"
 msgid "Rooster"
 msgstr "수탉"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Rose"
+msgstr "로즈"
+
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Rotate secret"
 msgstr "비밀 키 교체"
@@ -3717,6 +3886,15 @@ msgstr "키 교체에 실패했으며 변경된 내용이 없습니다. 잠금�
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Runs quietly in the menu bar so scheduled backups happen without you opening the app."
 msgstr "메뉴 막대에서 조용히 실행되어 앱을 열지 않아도 예약 백업이 진행됩니다."
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Rust"
+msgstr "러스트"
+
+#. placeholder {0}: filtered.length
+#: packages/core/src/app/screens/VaultHome/VaultHome.tsx
+msgid "Same password ({0})"
+msgstr "동일한 비밀번호 ({0})"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Santa"
@@ -3853,6 +4031,10 @@ msgstr "왼쪽으로 스크롤"
 #: packages/core/src/app/components/ui/scroll-edges.tsx
 msgid "Scroll right"
 msgstr "오른쪽으로 스크롤"
+
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
+msgid "Scrub metadata"
+msgstr "메타데이터 제거"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Search #{importedTag} to find them."
@@ -4005,6 +4187,10 @@ msgstr "Bramble에 없는 자격 증명으로 로그인할 때 페이지 모서�
 #~ msgid "Show a save / update card in the corner of the page when you sign in with credentials Vault doesn't have."
 #~ msgstr "보관함에 없는 자격 증명으로 로그인할 때 페이지 모서리에 저장/업데이트 카드를 표시합니다."
 
+#: packages/core/src/app/screens/VaultHome/VaultHome.tsx
+msgid "Show all items"
+msgstr "모든 항목 표시"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Show archived items"
 msgstr "보관된 항목 표시"
@@ -4050,6 +4236,10 @@ msgstr "이전 비밀번호 표시"
 msgid "Show private key"
 msgstr "개인 키 표시"
 
+#: packages/core/src/app/components/EntryRow.tsx
+msgid "Show same password"
+msgstr "동일한 비밀번호 표시"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown. When off, it's never auto-filled but stays in your vault."
 msgstr "이 항목을 자동 완성 드롭다운에 표시합니다. 끄면 자동 완성되지 않지만 보관함에는 그대로 남습니다."
@@ -4078,6 +4268,14 @@ msgstr "로그인하면 Bramble이 자체 {name} 폴더에 암호화된 백업�
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Sites you've muted"
 msgstr "음소거한 사이트"
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Sky"
+msgstr "스카이"
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Slate"
+msgstr "슬레이트"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Smiley"
@@ -4237,7 +4435,13 @@ msgstr "이 보관함을 Bramble 확장 프로그램과 동기화하고 두 번 
 msgid "Sync with the desktop app"
 msgstr "데스크톱 앱과 동기화"
 
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Synced"
+msgstr "동기화됨"
+
 #. placeholder {0}: devices.length
+#. placeholder {0}: s.devices
+#: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Synced · {0} devices"
 msgstr "동기화됨 · 기기 {0}대"
@@ -4296,6 +4500,10 @@ msgstr "키를 탭하십시오…"
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Tap-to-unlock keys are removed from this vault and have to be added again. Your master password keeps working."
 msgstr "탭하여 잠금 해제 키는 이 보관함에서 제거되며 다시 추가해야 합니다. 마스터 비밀번호는 계속 사용할 수 있습니다."
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Teal"
+msgstr "틸"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Telephone"
@@ -4499,6 +4707,28 @@ msgstr "공급업체 초기화는 없습니다. 이 비밀번호를 외우고 �
 msgid "These destinations belong to the vault you're in. Every vault keeps its own targets and its own backup folder."
 msgstr "이 대상은 현재 볼트에 속합니다. 각 볼트는 고유한 대상과 백업 폴더를 유지합니다."
 
+#. placeholder {0}: nameOf(move.into)
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "These didn't copy to {0}."
+msgstr "이 항목들은 {0}에 복사되지 않았습니다."
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+#~ msgid "These didn't copy to {into}."
+#~ msgstr "이 항목들은 {into}에 복사되지 않았습니다."
+
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "These didn't move."
+msgstr "이 항목들은 이동되지 않았습니다."
+
+#. placeholder {0}: nameOf(move.from)
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "These didn't move. They're still in {0}."
+msgstr "이 항목들은 이동되지 않았습니다. 여전히 {0}에 있습니다."
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+#~ msgid "These didn't move. They're still in {from}."
+#~ msgstr "이 항목들은 이동되지 않았습니다. {from}에 그대로 있습니다."
+
 #: packages/core/src/hooks/useVault.tsx
 msgid "These versions changed while you were comparing them. Have another look."
 msgstr "비교하는 동안 이 버전들이 변경되었습니다. 다시 확인하세요."
@@ -4618,8 +4848,20 @@ msgstr "이 기기"
 msgid "This device can't add devices right now: your other devices no longer recognize it. Disconnect, then join again with a code from another device."
 msgstr "이 기기는 지금 기기를 추가할 수 없습니다. 다른 기기가 더 이상 이 기기를 인식하지 않습니다. 연결을 해제한 다음 다른 기기의 코드로 다시 연결하세요."
 
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "This device doesn't trust the mailbox's certificate"
+msgstr "이 기기에서 메일함의 인증서를 신뢰하지 않습니다"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "This device needs an https:// address for the mailbox"
+msgstr "이 기기에는 메일함의 https:// 주소가 필요합니다"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "this device only"
+msgstr "이 기기만"
+
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "This device only"
 msgstr "이 기기만"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
@@ -4772,6 +5014,10 @@ msgstr "로그인 저장 제안 켜기/끄기"
 msgid "Toggle passcode fallback"
 msgstr "기기 암호로 대체 켜기/끄기"
 
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
+msgid "Toggle scrub metadata"
+msgstr "메타데이터 제거 전환"
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Toggle SSH agent"
 msgstr "SSH 에이전트 켜기/끄기"
@@ -4849,6 +5095,7 @@ msgstr "트로피"
 msgid "Trumpet"
 msgstr "트럼펫"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/ErrorBoundary.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -4938,6 +5185,14 @@ msgstr "키를 교체하기 전에 보관함을 잠금 해제하세요."
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before setting a master password."
 msgstr "마스터 비밀번호를 설정하기 전에 보관함을 잠금 해제하세요."
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock to finish copying."
+msgstr "복사를 완료하려면 잠금을 해제하십시오."
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock to finish moving."
+msgstr "이동을 완료하려면 잠금을 해제하십시오."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock Vault"
@@ -5193,6 +5448,10 @@ msgstr "값"
 msgid "Vault added"
 msgstr "보관함 추가됨"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Vault color"
+msgstr "보관함 색상"
+
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
@@ -5278,9 +5537,14 @@ msgstr "데스크톱 앱 대기 중…"
 msgid "Waiting for your key…"
 msgstr "키 대기 중…"
 
+#: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
 msgid "Weak"
 msgstr "약함"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Weak password"
+msgstr "취약한 비밀번호"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "WebDAV URL"

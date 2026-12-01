@@ -4,15 +4,16 @@ import { Dices, ExternalLink, Lock, Settings as SettingsIcon } from "lucide-reac
 import { usePlatform } from "../../context/PlatformContext";
 import { useVault } from "../../hooks/useVault";
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
-import { displayLabel } from "../../vault/vault-registry";
+import { parseVaultColor, vaultColorClass } from "../../vault/vault-colors";
 import { BrambleGlyph } from "../components/BrambleGlyph";
 import { PasskeySavedToast } from "../components/PasskeySavedToast";
 import { BackButton } from "../components/ui/back-button";
 import { Button } from "../components/ui/button";
+import { VaultSwitcher } from "../components/VaultSwitcher";
 import { CardSlotProvider } from "../hooks/useCardSlot";
 import { usePopOut } from "../hooks/usePopOut";
 import { useRouteBack } from "../hooks/useRouteBack";
-import { useVaultNameSync } from "../hooks/useVaultName";
+import { useVaultIdentitySync } from "../hooks/useVaultName";
 
 /** App chrome (header with back/lock/theme/settings) wrapping the routed Outlet. */
 export function AppLayout() {
@@ -22,12 +23,12 @@ export function AppLayout() {
 	const { shell } = usePlatform();
 	const { t } = useLingui();
 
-	// Show which vault is open next to the brand. Falls back to "Vault N" for an unnamed vault,
-	// matching the picker.
+	// The open vault's colour on the ring; its name, beside it, is the vault switcher.
 	const { activeId, vaults } = useVaultRegistry();
-	useVaultNameSync();
-	const activeIndex = vaults.findIndex((v) => v.id === activeId);
-	const vaultLabel = activeIndex >= 0 ? displayLabel(vaults[activeIndex]!, activeIndex) : null;
+	useVaultIdentitySync();
+	const active = vaults.find((v) => v.id === activeId);
+	const hasVault = active !== undefined;
+	const vaultColor = parseVaultColor(active?.color);
 
 	const onBack = useRouteBack();
 
@@ -44,34 +45,25 @@ export function AppLayout() {
 								onClick={() => navigate({ to: "/vault" })}
 								className="flex items-center gap-2.5 min-w-0 rounded-lg active:scale-[0.98]"
 								aria-label={t`Go to vault`}
+								data-vault-color={vaultColor}
 							>
-								<BrambleGlyph className="w-9 h-9 text-foreground shrink-0" />
-								<div className="flex items-center gap-2 min-w-0">
-									<h1
-										className={`text-lg whitespace-nowrap bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent ${
-											vaultLabel ? "max-[420px]:sr-only" : ""
-										}`}
-									>
-										{shell.appName}
-									</h1>
-									{vaultLabel && (
-										<>
-											<span
-												aria-hidden="true"
-												className="text-muted-foreground/40 max-[420px]:hidden"
-											>
-												·
-											</span>
-											<span
-												data-testid="active-vault-label"
-												className="min-w-0 max-w-[11rem] truncate text-sm text-foreground/70"
-											>
-												{vaultLabel}
-											</span>
-										</>
-									)}
-								</div>
+								<BrambleGlyph className={`w-9 h-9 shrink-0 ${vaultColorClass(vaultColor).text}`} />
+								<h1
+									className={`text-lg whitespace-nowrap bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent ${
+										hasVault ? "max-[420px]:sr-only" : ""
+									}`}
+								>
+									{shell.appName}
+								</h1>
 							</Button>
+							{hasVault && (
+								<div className="flex items-center gap-1 min-w-0 -ml-1">
+									<span aria-hidden="true" className="text-muted-foreground/40 max-[420px]:hidden">
+										·
+									</span>
+									<VaultSwitcher />
+								</div>
+							)}
 						</div>
 						<div className="flex items-center gap-1.5 shrink-0">
 							{canPopOut && (

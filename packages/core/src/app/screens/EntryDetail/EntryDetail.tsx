@@ -1,5 +1,13 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { AlertTriangle, Archive, ArchiveRestore, CopyPlus, Pencil, Trash2 } from "lucide-react";
+import {
+	AlertTriangle,
+	Archive,
+	ArchiveRestore,
+	ArrowRightLeft,
+	CopyPlus,
+	Pencil,
+	Trash2,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePlatform } from "../../../context/PlatformContext";
 import type { ConflictChoice, ConflictVersion, Entry } from "../../../hooks/useVault";
@@ -10,6 +18,7 @@ import { getEntryMode } from "../../entry-modes";
 import { AttachmentsDetail } from "../../entry-modes/attachments";
 import { CustomFieldsDetail } from "../../entry-modes/custom-fields";
 import { TagsDetail } from "../../entry-modes/tags";
+import type { PasswordReport } from "../../entry-modes/types";
 import { ConflictBanner } from "./ConflictBanner";
 
 interface EntryDetailProps {
@@ -20,6 +29,8 @@ interface EntryDetailProps {
 	onSetArchived: (archived: boolean) => Promise<void>;
 	/** Open a new entry's form seeded from this one. */
 	onDuplicate: () => void;
+	/** Move or copy it to another vault; absent with no other vault. */
+	onMove?: () => void;
 	/** Show every entry carrying this tag. */
 	onSelectTag: (tag: string) => void;
 	/** Called after a successful field copy, to record the entry as recently used. */
@@ -28,8 +39,8 @@ interface EntryDetailProps {
 	conflict?: EntryConflict;
 	onReadConflictVersions?: () => Promise<ConflictVersion[]>;
 	onResolveConflict?: (choice: ConflictChoice) => Promise<void>;
-	/** Breach checks are on: a login says when its password was last checked. */
-	breachChecks?: boolean;
+	/** A login's password standing: breach checks, other logins using it. */
+	passwordReport?: PasswordReport;
 }
 
 /** Shared chrome for viewing any entry (banner, Edit header, archive/delete footer); the mode supplies the fields. */
@@ -39,12 +50,13 @@ export function EntryDetail({
 	onDelete,
 	onSetArchived,
 	onDuplicate,
+	onMove,
 	onSelectTag,
 	onUse,
 	conflict,
 	onReadConflictVersions,
 	onResolveConflict,
-	breachChecks,
+	passwordReport,
 }: EntryDetailProps) {
 	const { clipboard } = usePlatform();
 	const { t } = useLingui();
@@ -166,7 +178,7 @@ export function EntryDetail({
 						</Button>
 					</div>
 
-					<Detail entry={entry} copied={copied} copy={copy} breachChecks={breachChecks} />
+					<Detail entry={entry} copied={copied} copy={copy} passwordReport={passwordReport} />
 
 					{entry.customFields && entry.customFields.length > 0 && (
 						<CustomFieldsDetail fields={entry.customFields} copied={copied} copy={copy} />
@@ -206,6 +218,18 @@ export function EntryDetail({
 						<CopyPlus className="w-3.5 h-3.5" />
 						<Trans>Duplicate</Trans>
 					</Button>
+					{onMove && (
+						<Button
+							variant="secondary"
+							size="sm"
+							onClick={onMove}
+							aria-label={t`Move to another vault`}
+							className="gap-1.5"
+						>
+							<ArrowRightLeft className="w-3.5 h-3.5" />
+							<Trans>Move</Trans>
+						</Button>
+					)}
 					<Button
 						variant="secondary"
 						size="sm"

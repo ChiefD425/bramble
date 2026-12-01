@@ -18,15 +18,16 @@ import { useAutostart } from "../../../../hooks/useAutostart";
 import { usePrefs } from "../../../../hooks/usePrefs";
 import { useVaultActions } from "../../../../hooks/useVault";
 import { useVaultRegistry } from "../../../../hooks/useVaultRegistry";
+import { parseVaultColor } from "../../../../vault/vault-colors";
 import { Button } from "../../../components/ui/button";
 import { SelectField } from "../../../components/ui/select-field";
 import { TextField } from "../../../components/ui/text-field";
 import { Toggle } from "../../../components/ui/toggle";
+import { VaultColorPicker } from "../../../components/VaultColorPicker";
 import { useDefaultPasswordManager } from "../../../hooks/useDefaultPasswordManager";
-import { useRenameVault } from "../../../hooks/useVaultName";
+import { useRenameVault, useSetVaultColor } from "../../../hooks/useVaultName";
 import { Row, Section } from "./primitives";
 import { QuickAccessShortcutRow } from "./QuickAccessShortcutRow";
-import { ScreenCaptureRow } from "./ScreenCaptureRow";
 
 // Auto-lock timeout values: -1 = Immediate, >0 = minutes, 0 = Never. "Immediate" locks the
 // moment the app/UI is no longer in use (mobile: on backgrounding; extension: when the last
@@ -58,6 +59,7 @@ export function GeneralSection() {
 	// The current vault's name, edited inline, and renamed on every device in its sync group.
 	const { vaults, activeId } = useVaultRegistry();
 	const rename = useRenameVault();
+	const setVaultColor = useSetVaultColor();
 	const currentVault = vaults.find((v) => v.id === activeId);
 	const [vaultName, setVaultName] = useState("");
 	useEffect(() => {
@@ -98,14 +100,23 @@ export function GeneralSection() {
 	return (
 		<Section icon={<SlidersHorizontal className="w-4 h-4 text-primary" />} title={t`General`}>
 			{currentVault && (
-				<TextField
-					label={t`Vault name`}
-					type="text"
-					value={vaultName}
-					onChange={(e) => setVaultName(e.target.value)}
-					onBlur={saveVaultName}
-					autoComplete="off"
-				/>
+				<>
+					<TextField
+						label={t`Vault name`}
+						type="text"
+						value={vaultName}
+						onChange={(e) => setVaultName(e.target.value)}
+						onBlur={saveVaultName}
+						autoComplete="off"
+					/>
+					<div className="space-y-2">
+						<p className="text-xs text-muted-foreground">{t`Color`}</p>
+						<VaultColorPicker
+							value={parseVaultColor(currentVault.color)}
+							onChange={(c) => void setVaultColor(c)}
+						/>
+					</div>
+				</>
 			)}
 
 			<Row
@@ -244,8 +255,6 @@ export function GeneralSection() {
 					</SelectField>
 				</div>
 			</Row>
-
-			<ScreenCaptureRow />
 
 			{/* Breach check is opt-in and the only network egress, so the subtitle
 			    is explicit about what's sent. */}

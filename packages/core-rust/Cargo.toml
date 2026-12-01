@@ -37,6 +37,15 @@ wasm = [
 # neither binding layer's attributes. Carries snow/k256 for handshake + nostr; `ffi`
 # builds on it rather than duplicating the list. See docs/desktop-port.md.
 native = ["dep:snow", "dep:k256"]
+# Metadata scrubbing for attachments (docs/attachment-metadata-scrubbing.md). Turned on by the apps
+# that attach files: the desktop, the iOS and Android apps (scripts/build-crypto-ffi.sh), and the
+# extension's scrub-only wasm. Not by the main wasm build, nor the slim glue the AutoFill extensions
+# link, so the linker can drop it from both.
+scrub = ["dep:crc32fast", "dep:lopdf"]
+# The extension's scrub-only WASM (pnpm wasm:build:scrub): the scrubber and nothing else, built
+# with --no-default-features so it carries none of the vault crypto. lopdf's wasm_js picks
+# getrandom 0.4's browser backend.
+scrub-wasm = ["scrub", "dep:wasm-bindgen", "dep:js-sys", "getrandom/js", "lopdf/wasm_js"]
 # Native FFI binding layer: uniffi -> Swift + Kotlin for the iOS autofill credential
 # provider and Lockdown-Mode-safe (JIT-free) main-app crypto. Inherits snow/k256 from
 # `native` so sync handshake + nostr run natively on device (no WASM under Lockdown Mode).
@@ -113,6 +122,12 @@ cbc = { version = "0.1", features = ["alloc"] }
 chacha20 = "0.9"
 flate2 = "1"        # default backend is pure-Rust miniz_oxide -> wasm-clean
 quick-xml = "0.37"
+
+# --- Attachment metadata scrubbing (`scrub`) ---
+crc32fast = { version = "1", optional = true }
+# 0.42: the newest whose aes/cbc/sha2 majors match the crate's, and the first with nesting-depth
+# limits (RUSTSEC-2026-0187).
+lopdf = { version = "0.42", default-features = false, optional = true }
 
 # Host-only: build.rs parses packages/core/src/flags.json to generate feature-flag constants; not
 # shipped in the binary.

@@ -26,10 +26,17 @@ keywords:
   - Delete this vault
   - Vault 1
   - Vault 2
+  - color
+  - colour
+  - Vault color
+  - move entries
+  - Move to vault
+  - This device only
+  - Created on
 updatedDate: 2026-11-07
 ---
 
-One device can hold several vaults, for example one for work and one for personal use. Each vault has its own master password, <Since commit="c579d420">emergency code</Since><Until commit="c579d420">recovery code</Until>, entries, synced devices and backups.
+One device can hold several vaults, for example one for work and one for personal use. Each vault has its own master password, <Since commit="c579d420">emergency code</Since><Until commit="c579d420">recovery code</Until>, entries, synced devices and backups. <Since commit="1b8a23ac">You can [move or copy entries](/docs/move-entries-between-vaults) between them.</Since>
 
 ## Create another vault
 
@@ -38,6 +45,10 @@ One device can hold several vaults, for example one for work and one for persona
 3. On **Add a vault**, give it a **Vault name** if you like, then set its master password.
 4. Choose **Create vault** and save the new vault's <Since commit="c579d420">emergency code</Since><Until commit="c579d420">recovery code</Until>.
 
+<Since commit="98a8ad14">
+With a vault open, you can also choose its name at the top of Bramble, then **Add a vault**.
+</Since>
+
 The other tabs work here too:
 
 - **Restore from backup** adds the backup as a new, locked vault. It never replaces a vault you already have. Unlock it with the backup's master password.
@@ -45,17 +56,30 @@ The other tabs work here too:
 
 ## Switch vaults
 
+<Since commit="98a8ad14">
+Choose the open vault's name at the top of Bramble, then the vault you want. Bramble locks the vault you're in and shows the other one's unlock screen.
+</Since>
+<Until commit="98a8ad14">
 The open vault's name is shown next to Bramble at the top. To switch:
 
 1. Lock your vault with the lock button.
 2. Choose **Choose a different vault**.
 3. Under **Choose a vault to unlock**, pick a vault and unlock it.
+</Until>
+
+<Since commit="2ed86b9b">
+Each vault in the list says how it syncs: **This device only**, or how many devices it syncs with and when it last did.
+</Since>
 
 ## Rename a vault
 
 Open **Settings → General** and change **Vault name**. The new name shows on every device in the vault's sync group.
 
 A vault without a name shows as **Vault 1**, **Vault 2** and so on, by its place in the list.
+
+<Since commit="569b3f9e">
+Under **Vault name**, pick a **Color**. The Bramble mark at the top takes it, so you can tell at a glance which vault is open, and it shows on every device in the vault's sync group. Once a device has two vaults, each gets a color of its own until you pick one.
+</Since>
 
 ## Delete a vault
 

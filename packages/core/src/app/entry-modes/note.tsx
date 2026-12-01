@@ -4,7 +4,8 @@ import { useLingui } from "@lingui/react/macro";
 import { FileText } from "lucide-react";
 import { useFormContext } from "react-hook-form";
 import type { NoteEntryData } from "../../hooks/useVault";
-import { TextArea } from "../components/ui/text-area";
+import { markdownPreview } from "../../util/markdown";
+import { NotesField } from "../components/ui/notes-field";
 import { TextField } from "../components/ui/text-field";
 import { DetailNotes } from "./DetailField";
 import type { EntryDetailBodyProps, EntryMode } from "./types";
@@ -14,19 +15,13 @@ interface NoteFormValues {
 	notes: string;
 }
 
-/** First non-blank line of the body, for the list's secondary line. */
-function firstLine(notes: string | undefined): string {
-	const line = (notes ?? "").split("\n").find((l) => l.trim().length > 0);
-	return line?.trim() ?? "";
-}
-
 function NoteFields() {
 	const { register } = useFormContext<NoteFormValues>();
 	const { t } = useLingui();
 	return (
 		<>
 			<TextField label={t`Title`} type="text" {...register("name")} />
-			<TextArea label={t`Content`} rows={8} autoGrow {...register("notes")} />
+			<NotesField label={t`Content`} rows={8} autoGrow {...register("notes")} />
 		</>
 	);
 }
@@ -65,7 +60,7 @@ export const noteMode: EntryMode = {
 
 	row: (entry) => {
 		const note = entry as NoteEntryData & { id: string };
-		const preview = firstLine(note.notes);
+		const preview = markdownPreview(note.notes ?? "");
 		return {
 			icon: FileText,
 			secondary: preview || i18n._(msg`Secure note`),

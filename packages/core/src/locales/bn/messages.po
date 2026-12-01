@@ -198,13 +198,25 @@ msgstr "{conflicted, plural, one {এই এন্ট্রিগুলোর #�
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {#টি বাছাই করা হয়েছে} other {#টি বাছাই করা হয়েছে}}"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "{count, plural, one {Copy # entry to} other {Copy # entries to}}"
+msgstr "{count, plural, one {#টি এন্ট্রি কপি করুন} other {#টি এন্ট্রি কপি করুন}}"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 #~ msgid "{count, plural, one {Delete # entry?} other {Delete # entries?}}"
 #~ msgstr "{count, plural, one {Delete # entry?} other {Delete # entries?}}"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "{count, plural, one {Move # entry to} other {Move # entries to}}"
+msgstr "{count, plural, one {#টি এন্ট্রি সরান} other {#টি এন্ট্রি সরান}}"
+
 #: packages/core/src/app/components/WhatsNewCard.tsx
 msgid "{count, plural, one {Show # change} other {Show # changes}}"
 msgstr "{count, plural, one {#টি পরিবর্তন দেখান} other {#টি পরিবর্তন দেখান}}"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{count} other logins use this password"
+msgstr "{count}টি অন্য লগইন এই পাসওয়ার্ডটি ব্যবহার করে"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{duplicates} more were already in your vault and will not be added again."
@@ -263,6 +275,10 @@ msgstr "{importedFiles, plural, one {#টি সংযুক্তি যোগ 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "{label} is waiting to sync with this device"
 msgstr "{label} এই ডিভাইসের সাথে সিঙ্ক হওয়ার জন্য অপেক্ষা করছে"
+
+#: packages/core/src/app/components/VaultSwitcher.tsx
+msgid "{label}, switch vault"
+msgstr "{label}, ভল্ট বদলান"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 msgid "{moving, plural, one {Archive # entry?} other {Archive # entries?}}"
@@ -506,6 +522,7 @@ msgstr "নতুন লগইন যোগ করুন"
 msgid "Add a tag"
 msgstr "ট্যাগ যোগ করুন"
 
+#: packages/core/src/app/components/VaultSwitcher.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Add a vault"
 msgstr "ভল্ট যোগ করুন"
@@ -732,6 +749,10 @@ msgstr "নোঙর"
 msgid "Another item uses this password"
 msgstr "অন্য একটি আইটেমেও এই পাসওয়ার্ড ব্যবহার করা হয়েছে"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Another login uses this password"
+msgstr "অন্য একটি লগইন এই পাসওয়ার্ডটি ব্যবহার করে"
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "API কি"
@@ -837,13 +858,22 @@ msgid "Attached {0}"
 msgstr "সংযুক্ত {0}"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
 #: packages/core/src/hooks/useVault.tsx
 msgid "Attachments"
 msgstr "সংযুক্তি"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Attachments can't move from this app yet. Keep a copy here instead."
+msgstr "এই অ্যাপ থেকে সংযুক্তিগুলি এখনও সরানো যায় না। এর পরিবর্তে এখানে একটি কপি রাখুন।"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Attachments ready to add to entries you already have"
 msgstr "আপনার আগের এন্ট্রিগুলোতে যোগ করার জন্য সংযুক্তি প্রস্তুত"
+
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Attachments stay in {here}."
+msgstr "সংযুক্তিগুলি {here}-এ থেকে যায়।"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Authenticator key"
@@ -950,6 +980,10 @@ msgstr "চালিয়ে যাওয়ার আগে জেনে ন�
 msgid "Bell"
 msgstr "ঘণ্টা"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Berry"
+msgstr "বেরি"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Bicycle"
 msgstr "সাইকেল"
@@ -969,6 +1003,10 @@ msgstr "এখনই ব্লক করুন"
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
 msgid "Block screenshots"
 msgstr "স্ক্রিনশট ব্লক করুন"
+
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Bold"
+msgstr "বোল্ড"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Book"
@@ -1102,6 +1140,10 @@ msgstr "ব্রাউজার এক্সটেনশন"
 msgid "Bucket"
 msgstr "বাকেট"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Bulleted list"
+msgstr "বুলেটেড তালিকা"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Butterfly"
 msgstr "প্রজাপতি"
@@ -1132,6 +1174,7 @@ msgstr "এই কোড সেভ করা যাচ্ছে না"
 msgid "Can't use {0}: {1}"
 msgstr "{0} ব্যবহার করা যাবে না: {1}"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
 #: packages/core/src/app/components/PasswordGenerator.tsx
 #: packages/core/src/app/components/SshAgentRequests.tsx
 #: packages/core/src/app/components/ui/confirm-dialog.tsx
@@ -1252,9 +1295,17 @@ msgstr "ব্রিচ পরীক্ষা করা হয়েছে {when
 msgid "Checked for breaches just now"
 msgstr "এইমাত্র ব্রিচ পরীক্ষা করা হয়েছে"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Checking for breaches…"
+msgstr "ব্রিচের জন্য পরীক্ষা করা হচ্ছে…"
+
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checking…"
 msgstr "চেক করা হচ্ছে…"
+
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Checklist"
+msgstr "চেকলিস্ট"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Choose a .bramble file"
@@ -1342,6 +1393,10 @@ msgstr "মেঘ"
 msgid "Cloud backups"
 msgstr "ক্লাউড ব্যাকআপ"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Code"
+msgstr "কোড"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Code from the desktop app"
@@ -1354,6 +1409,10 @@ msgstr "কোড স্ক্যান হয়েছে"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Codes are short-lived on purpose. Generate a new one when your other device is ready to scan it."
 msgstr "নিরাপত্তার জন্য কোডগুলো অল্প সময়ই কাজ করে। আপনার অন্য ডিভাইস স্ক্যান করার জন্য তৈরি হলে নতুন একটি কোড তৈরি করুন।"
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Color"
+msgstr "রং"
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Combine into one"
@@ -1540,6 +1599,22 @@ msgstr "কপি হয়েছে"
 msgid "Copied {copied}"
 msgstr "{copied} কপি হয়েছে"
 
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}"
+msgstr "কপি করা হয়েছে {into}-এ"
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}, without attachments. Everything is still in {from}."
+msgstr "সংযুক্তি ছাড়াই {into}-তে কপি করা হয়েছে। সবকিছু এখনও {from}-এ রয়েছে।"
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}. Attachments stayed in {from}."
+msgstr "কপি করা হয়েছে {into}-তে। সংযুক্তিগুলি {from}-এ থেকে গেছে।"
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}. They're still in {from} too."
+msgstr "কপি করা হয়েছে {into}-এ। সেগুলো এখনও {from}-এও আছে।"
+
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 #~ msgid "Copies {browserName}'s entries and files into {desktopName}. Exact duplicates are skipped; near-duplicates are held for you to review."
 #~ msgstr "Copies {browserName}'s entries and files into {desktopName}. Exact duplicates are skipped; near-duplicates are held for you to review."
@@ -1614,6 +1689,10 @@ msgstr "ডেস্কটপ অ্যাপের সাথে কানেক
 msgid "Could not sync with the desktop app."
 msgstr "ডেস্কটপ অ্যাপের সাথে সিঙ্ক করা যায়নি।"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Couldn't check for breaches"
+msgstr "ব্রিচের জন্য পরীক্ষা করা যায়নি"
+
 #. placeholder {0}: (e as Error).message
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Couldn't export the backup: {0}"
@@ -1651,6 +1730,10 @@ msgstr "2FA কোডটি সংরক্ষণ করা যায়নি�
 #: packages/core/src/hooks/useVault.tsx
 msgid "Couldn't save the master password. Please try again."
 msgstr "মাস্টার পাসওয়ার্ড সেভ করা যায়নি। দয়া করে আবার চেষ্টা করুন।"
+
+#: packages/core/src/app/components/VaultSwitcher.tsx
+msgid "Couldn't switch vaults."
+msgstr "ভল্ট পরিবর্তন করা যায়নি।"
 
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Couldn't unlock the vault."
@@ -1730,8 +1813,8 @@ msgstr "তৈরি হয়েছে {0}"
 
 #. placeholder {0}: formatDate(v.createdAt)
 #: packages/core/src/app/components/VaultChoiceList.tsx
-msgid "Created on {0}"
-msgstr "{0} তারিখে তৈরি"
+#~ msgid "Created on {0}"
+#~ msgstr "{0} তারিখে তৈরি"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Creating…"
@@ -2003,6 +2086,10 @@ msgstr "ডুপ্লিকেট করুন"
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Duplicate entry"
 msgstr "এন্ট্রি ডুপ্লিকেট করুন"
+
+#: packages/core/src/app/components/EntryRow.tsx
+msgid "Easy to guess"
+msgstr "সহজেই অনুমানযোগ্য"
 
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -2315,6 +2402,10 @@ msgstr "ফুল"
 msgid "Folder"
 msgstr "ফোল্ডার"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Formatting"
+msgstr "ফরম্যাটিং"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Frequency"
 msgstr "কত ঘন ঘন"
@@ -2414,6 +2505,10 @@ msgstr "টুপি"
 msgid "Have a pairing code from another device? Add a vault and choose \"Join a device\" to sync its vault onto this one. Once enrolled, devices sync automatically in the background while unlocked, no button or window needed."
 msgstr "অন্য ডিভাইস থেকে যুক্ত করার কোড পেয়েছেন? একটি ভল্ট যোগ করুন এবং \"ডিভাইসে যুক্ত হোন\" বেছে নিন, তাহলে ওই ডিভাইসের ভল্ট এই ডিভাইসে সিঙ্ক হবে। একবার যুক্ত হলে, আনলক থাকা অবস্থায় ডিভাইসগুলো ব্যাকগ্রাউন্ডে নিজে থেকেই সিঙ্ক হয়, কোনো বাটন বা উইন্ডো লাগে না।"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Heading"
+msgstr "শিরোনাম"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Headphones"
 msgstr "হেডফোন"
@@ -2475,6 +2570,10 @@ msgstr "{passkeys}টি পাসকি আছে"
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Holds a passkey"
 msgstr "একটি পাসকি আছে"
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Honey"
+msgstr "মধু"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Horse"
@@ -2647,6 +2746,10 @@ msgstr "এতে একটি পাসকি আছে যা দেখান�
 msgid "it's in an old encrypted format"
 msgstr "এটি পুরোনো এনক্রিপ্টেড ফর্ম্যাটে আছে"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Italic"
+msgstr "ইটালিক"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "item"
 msgstr "আইটেম"
@@ -2692,6 +2795,10 @@ msgstr "ভল্টে যোগ দিন"
 #: packages/core/src/hooks/useVault.tsx
 msgid "KDBX export isn't available here."
 msgstr "এখানে KDBX এক্সপোর্ট করা যায় না।"
+
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Keep a copy in {here}"
+msgstr "{here}-এ একটি কপি রাখুন"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Keep a copy of this vault"
@@ -2812,6 +2919,10 @@ msgstr "পরে"
 msgid "Latest only"
 msgstr "শুধু সর্বশেষটি"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Leaf"
+msgstr "পাতা"
+
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 #: packages/core/src/app/screens/Settings/components/AboutSection.tsx
 msgid "Leave a review"
@@ -2855,6 +2966,7 @@ msgstr "লাইট"
 msgid "Light bulb"
 msgstr "বাল্ব"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -3005,6 +3117,26 @@ msgstr "মাস্টার পাসওয়ার্ড আপডেট হ
 msgid "Matching tags"
 msgstr "মিলে যাওয়া ট্যাগ"
 
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: couldn't read the file."
+msgstr "মেটাডেটা রাখা হয়েছে: ফাইলটি পড়া যায়নি।"
+
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: the file is encrypted."
+msgstr "মেটাডেটা রাখা হয়েছে: ফাইলটি এনক্রিপ্ট করা।"
+
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: the file is signed."
+msgstr "মেটাডেটা রাখা হয়েছে: ফাইলটি স্বাক্ষরিত।"
+
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: this file type isn't supported yet."
+msgstr "মেটাডেটা রাখা হয়েছে: এই ফাইল ধরনটি এখনও সমর্থিত নয়।"
+
+#: packages/core/src/app/screens/Settings/components/MiscSection.tsx
+msgid "Misc"
+msgstr "বিবিধ"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Mode"
 msgstr "মোড"
@@ -3029,9 +3161,25 @@ msgstr "চাঁদ"
 msgid "More options"
 msgstr "আরও অপশন"
 
+#: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+msgid "Move"
+msgstr "সরান"
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Move this line to the top of ~/.ssh/config"
 msgstr "এই লাইনটি ~/.ssh/config-এর শুরুতে সরান"
+
+#: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+msgid "Move to another vault"
+msgstr "অন্য ভল্টে সরান"
+
+#: packages/core/src/app/bulk-actions/move.tsx
+msgid "Move to vault"
+msgstr "ভল্টে সরান"
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Moved to {into}"
+msgstr "সরানো হয়েছে {into}-এ"
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Moves {browserName}'s entries and files into {desktopName}. Exact duplicates are skipped; near-duplicates are held for you to review."
@@ -3262,6 +3410,10 @@ msgstr "ব্যবহার করার মতো কিছু পাওয�
 msgid "Nothing was linked."
 msgstr "কিছুই লিংক হয়নি।"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Numbered list"
+msgstr "সংখ্যাযুক্ত তালিকা"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Numbers match, approve"
 #~ msgstr "Numbers match, approve"
@@ -3465,6 +3617,7 @@ msgstr "কেনা সময় শেষ হবে {date}"
 msgid "Pair with another device"
 msgstr "অন্য ডিভাইসের সাথে যুক্ত করুন"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Pairing code"
 msgstr "পেয়ারিং কোড"
@@ -3688,6 +3841,10 @@ msgstr "কী চাপুন…"
 msgid "Press the new shortcut"
 msgstr "নতুন শর্টকাটটি চাপুন"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Preview"
+msgstr "প্রিভিউ"
+
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "private key"
 msgstr "প্রাইভেট কি"
@@ -3871,6 +4028,10 @@ msgstr "URL সরান"
 msgid "Removed tag {removed}. {0} tags."
 msgstr "{removed} ট্যাগ সরানো হয়েছে। {0}টি ট্যাগ।"
 
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
+msgid "Removes location, device and author details from files you attach."
+msgstr "সংযুক্ত করা ফাইল থেকে অবস্থান, ডিভাইস এবং লেখকের বিবরণ মুছে ফেলে।"
+
 #: packages/core/src/app/bulk-actions/tags.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -3934,6 +4095,10 @@ msgstr "রিসেট করুন"
 msgid "Resetting invalidates your old code."
 msgstr "রিসেট করলে আপনার পুরোনো কোড আর কাজ করবে না।"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Resolve sync conflicts first, or keep a copy here."
+msgstr "প্রথমে সিঙ্ক দ্বন্দ্ব সমাধান করুন, অথবা এখানে একটি কপি রাখুন।"
+
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore"
@@ -3995,6 +4160,10 @@ msgstr "রকেট"
 msgid "Rooster"
 msgstr "মোরগ"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Rose"
+msgstr "গোলাপ"
+
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Rotate secret"
 msgstr "সিক্রেট বদলান"
@@ -4022,6 +4191,15 @@ msgstr "কি বদলানো যায়নি এবং কোনো প�
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Runs quietly in the menu bar so scheduled backups happen without you opening the app."
 msgstr "মেনু বারে নীরবে চলে, তাই অ্যাপ না খুললেও নির্ধারিত সময়ে ব্যাকআপ হয়।"
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Rust"
+msgstr "মরিচা"
+
+#. placeholder {0}: filtered.length
+#: packages/core/src/app/screens/VaultHome/VaultHome.tsx
+msgid "Same password ({0})"
+msgstr "একই পাসওয়ার্ড ({0})"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Santa"
@@ -4150,6 +4328,10 @@ msgstr "বামে স্ক্রল করুন"
 #: packages/core/src/app/components/ui/scroll-edges.tsx
 msgid "Scroll right"
 msgstr "ডানে স্ক্রল করুন"
+
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
+msgid "Scrub metadata"
+msgstr "মেটাডেটা মুছে ফেলুন"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Search #{importedTag} to find them."
@@ -4318,6 +4500,10 @@ msgstr "Bramble-এ নেই এমন শংসাপত্র দিয়ে
 #~ msgid "Show a save / update card in the corner of the page when you sign in with credentials Vault doesn't have."
 #~ msgstr "ভল্টে নেই এমন লগইন তথ্য দিয়ে সাইন ইন করলে পেজের কোণে সেভ বা আপডেটের পপআপ দেখান।"
 
+#: packages/core/src/app/screens/VaultHome/VaultHome.tsx
+msgid "Show all items"
+msgstr "সব আইটেম দেখান"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Show archived items"
 msgstr "আর্কাইভ করা আইটেম দেখান"
@@ -4363,6 +4549,10 @@ msgstr "আগের পাসওয়ার্ড দেখান"
 msgid "Show private key"
 msgstr "প্রাইভেট কি দেখান"
 
+#: packages/core/src/app/components/EntryRow.tsx
+msgid "Show same password"
+msgstr "একই পাসওয়ার্ড দেখান"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown. When off, it's never auto-filled but stays in your vault."
 msgstr "অটোফিল ড্রপডাউনে এই এন্ট্রি দেখান। বন্ধ থাকলে এটি কখনো অটোফিল হবে না, তবে আপনার ভল্টে থেকে যাবে।"
@@ -4395,6 +4585,14 @@ msgstr "যেসব সাইট আপনি মিউট করেছেন"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Skip your password on this device with {name}."
 #~ msgstr "Skip your password on this device with {name}."
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Sky"
+msgstr "আকাশ"
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Slate"
+msgstr "স্লেট"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Smiley"
@@ -4554,7 +4752,13 @@ msgstr "এই ভল্টটি Bramble এক্সটেনশনে সি�
 msgid "Sync with the desktop app"
 msgstr "ডেস্কটপ অ্যাপের সাথে সিঙ্ক করুন"
 
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Synced"
+msgstr "সিঙ্ক হয়েছে"
+
 #. placeholder {0}: devices.length
+#. placeholder {0}: s.devices
+#: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Synced · {0} devices"
 msgstr "সিঙ্ক হয়েছে · {0}টি ডিভাইস"
@@ -4617,6 +4821,10 @@ msgstr "আপনার কি-তে ট্যাপ করুন…"
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Tap-to-unlock keys are removed from this vault and have to be added again. Your master password keeps working."
 msgstr "ট্যাপ করে আনলক করার কি-গুলো এই ভল্ট থেকে সরিয়ে দেওয়া হবে, সেগুলো আবার যোগ করতে হবে। আপনার মাস্টার পাসওয়ার্ড আগের মতোই কাজ করবে।"
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Teal"
+msgstr "টিল"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Telephone"
@@ -4848,6 +5056,28 @@ msgstr "কোনো ভেন্ডর রিসেট নেই। এই প�
 msgid "These destinations belong to the vault you're in. Every vault keeps its own targets and its own backup folder."
 msgstr "এই ব্যাকআপের জায়গাগুলো আপনি যে ভল্টে আছেন সেটির। প্রতিটি ভল্টের নিজস্ব ব্যাকআপের জায়গা আর আলাদা ব্যাকআপ ফোল্ডার থাকে।"
 
+#. placeholder {0}: nameOf(move.into)
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "These didn't copy to {0}."
+msgstr "এগুলি {0}-তে কপি হয়নি।"
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+#~ msgid "These didn't copy to {into}."
+#~ msgstr "এগুলো {into}-এ কপি হয়নি।"
+
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "These didn't move."
+msgstr "এগুলো সরানো হয়নি।"
+
+#. placeholder {0}: nameOf(move.from)
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "These didn't move. They're still in {0}."
+msgstr "এগুলি সরানো হয়নি। সেগুলি এখনও {0}-এ রয়েছে।"
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+#~ msgid "These didn't move. They're still in {from}."
+#~ msgstr "এগুলো সরানো হয়নি। সেগুলো এখনও {from}-এ আছে।"
+
 #: packages/core/src/hooks/useVault.tsx
 msgid "These versions changed while you were comparing them. Have another look."
 msgstr "তুলনা করার সময় এই ভার্সনগুলো বদলে গেছে। আরেকবার দেখে নিন।"
@@ -4999,9 +5229,21 @@ msgstr "এই ডিভাইস"
 msgid "This device can't add devices right now: your other devices no longer recognize it. Disconnect, then join again with a code from another device."
 msgstr "এই ডিভাইস এখন অন্য ডিভাইস যোগ করতে পারছে না: আপনার অন্য ডিভাইসগুলো এটিকে আর চিনতে পারছে না। ডিসকানেক্ট করুন, তারপর অন্য ডিভাইসের কোড দিয়ে আবার যুক্ত হন।"
 
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "This device doesn't trust the mailbox's certificate"
+msgstr "এই ডিভাইসটি মেইলবক্সের সার্টিফিকেট বিশ্বাস করে না"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "This device needs an https:// address for the mailbox"
+msgstr "এই ডিভাইসটির মেইলবক্সের জন্য একটি https:// ঠিকানা প্রয়োজন"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "this device only"
 msgstr "শুধু এই ডিভাইসে"
+
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "This device only"
+msgstr "শুধুমাত্র এই ডিভাইস"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -5170,6 +5412,10 @@ msgstr "লগইন সেভ করার প্রস্তাব চাল�
 msgid "Toggle passcode fallback"
 msgstr "বিকল্প হিসেবে পাসকোড চালু বা বন্ধ করুন"
 
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
+msgid "Toggle scrub metadata"
+msgstr "মেটাডেটা মুছে ফেলা টগল করুন"
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Toggle SSH agent"
 msgstr "SSH এজেন্ট টগল করুন"
@@ -5243,6 +5489,7 @@ msgstr "ট্রফি"
 msgid "Trumpet"
 msgstr "ট্রাম্পেট"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/ErrorBoundary.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -5336,6 +5583,14 @@ msgstr "রোটেট করার আগে ভল্ট আনলক কর�
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before setting a master password."
 msgstr "মাস্টার পাসওয়ার্ড সেট করার আগে ভল্ট আনলক করুন।"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock to finish copying."
+msgstr "কপি শেষ করতে আনলক করুন।"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock to finish moving."
+msgstr "সরানো শেষ করতে আনলক করুন।"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock Vault"
@@ -5615,6 +5870,10 @@ msgstr "মান"
 msgid "Vault added"
 msgstr "ভল্ট যোগ হয়েছে"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Vault color"
+msgstr "ভল্টের রঙ"
+
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
@@ -5700,9 +5959,14 @@ msgstr "ডেস্কটপ অ্যাপের জন্য অপেক্
 msgid "Waiting for your key…"
 msgstr "আপনার কি-এর জন্য অপেক্ষা করা হচ্ছে…"
 
+#: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
 msgid "Weak"
 msgstr "দুর্বল"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Weak password"
+msgstr "দুর্বল পাসওয়ার্ড"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "WebDAV URL"

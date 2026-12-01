@@ -55,6 +55,8 @@ pub use passkey::{
 // Nothing references it yet: the binding layers land with the attachment feature and will be
 // handle-based, so file bytes never cross the IPC or FFI boundary. See docs/file-attachments.md.
 pub mod files;
+#[cfg(feature = "scrub")]
+pub mod scrub;
 // Ed25519 device-key signing for authenticated sync-roster mutations (Item A). Pure + sync,
 // compiled into both layers (all devices sign). See docs/p2p-sync-revocation-hardening.md.
 pub mod roster_sig;
@@ -1401,6 +1403,16 @@ mod ffi_exports {
         meta_json: String,
     ) -> Result<SealedFileBlob, CryptoError> {
         seal_file_core(&src_path, &dst_path, &meta_json)
+    }
+
+    /// Scrub a picked file's metadata into `dst_path`, written only when something was removed.
+    /// Returns the outcome as every binding spells it. See docs/attachment-metadata-scrubbing.md.
+    #[cfg(feature = "scrub")]
+    #[cfg_attr(feature = "ffi", uniffi::export)]
+    pub fn scrub_file(src_path: String, dst_path: String) -> String {
+        scrub::scrub_path(std::path::Path::new(&src_path), std::path::Path::new(&dst_path))
+            .as_str()
+            .to_owned()
     }
 
     /// Open a file's sealed metadata, returning the JSON that was sealed.

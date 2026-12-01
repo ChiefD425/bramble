@@ -198,13 +198,25 @@ msgstr "{conflicted, plural, one {# dieser Einträge weist einen Synchronisierun
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {# ausgewählt} other {# ausgewählt}}"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "{count, plural, one {Copy # entry to} other {Copy # entries to}}"
+msgstr "{count, plural, one {# Eintrag kopieren nach} other {# Einträge kopieren nach}}"
+
 #: packages/core/src/app/screens/VaultHome/SelectionBar.tsx
 #~ msgid "{count, plural, one {Delete # entry?} other {Delete # entries?}}"
 #~ msgstr "{count, plural, one {# Eintrag löschen?} other {# Einträge löschen?}}"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "{count, plural, one {Move # entry to} other {Move # entries to}}"
+msgstr "{count, plural, one {# Eintrag verschieben nach} other {# Einträge verschieben nach}}"
+
 #: packages/core/src/app/components/WhatsNewCard.tsx
 msgid "{count, plural, one {Show # change} other {Show # changes}}"
 msgstr "{count, plural, one {# Änderung anzeigen} other {# Änderungen anzeigen}}"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "{count} other logins use this password"
+msgstr "{count} andere Logins verwenden dieses Passwort"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "{duplicates} more were already in your vault and will not be added again."
@@ -263,6 +275,10 @@ msgstr "{importedFiles, plural, one {# Anhang hinzugefügt} other {# Anhänge hi
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "{label} is waiting to sync with this device"
 msgstr "{label} wartet auf die Synchronisierung mit diesem Gerät"
+
+#: packages/core/src/app/components/VaultSwitcher.tsx
+msgid "{label}, switch vault"
+msgstr "{label}, Tresor wechseln"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 msgid "{moving, plural, one {Archive # entry?} other {Archive # entries?}}"
@@ -506,6 +522,7 @@ msgstr "Neues Login erstellen"
 msgid "Add a tag"
 msgstr "Einen Tag hinzufügen"
 
+#: packages/core/src/app/components/VaultSwitcher.tsx
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Add a vault"
 msgstr "Tresor hinzufügen"
@@ -732,6 +749,10 @@ msgstr "Anker"
 msgid "Another item uses this password"
 msgstr "Ein anderer Eintrag verwendet dieses Passwort"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Another login uses this password"
+msgstr "Ein anderes Login verwendet dieses Passwort"
+
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "API key"
 msgstr "API-Schlüssel"
@@ -837,13 +858,22 @@ msgid "Attached {0}"
 msgstr "Angehängt {0}"
 
 #: packages/core/src/app/entry-modes/attachments.tsx
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
 #: packages/core/src/hooks/useVault.tsx
 msgid "Attachments"
 msgstr "Anhänge"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Attachments can't move from this app yet. Keep a copy here instead."
+msgstr "Anhänge können aus dieser App noch nicht verschoben werden. Bewahren Sie stattdessen hier eine Kopie auf."
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Attachments ready to add to entries you already have"
 msgstr "Anhänge bereit zum Hinzufügen zu bereits vorhandenen Einträgen"
+
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Attachments stay in {here}."
+msgstr "Anhänge bleiben in {here}."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 #~ msgid "Authenticator key"
@@ -950,6 +980,10 @@ msgstr "Bevor Sie fortfahren, ändern sich drei Dinge, und keiner davon kann rü
 msgid "Bell"
 msgstr "Glocke"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Berry"
+msgstr "Beere"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Bicycle"
 msgstr "Fahrrad"
@@ -969,6 +1003,10 @@ msgstr "Jetzt blockieren"
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
 msgid "Block screenshots"
 msgstr "Screenshots blockieren"
+
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Bold"
+msgstr "Fett"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Book"
@@ -1106,6 +1144,10 @@ msgstr "Browser-Erweiterung"
 msgid "Bucket"
 msgstr "Bucket"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Bulleted list"
+msgstr "Aufzählungsliste"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Butterfly"
 msgstr "Schmetterling"
@@ -1136,6 +1178,7 @@ msgstr "Dieser Code kann nicht gespeichert werden"
 msgid "Can't use {0}: {1}"
 msgstr "Kann {0} nicht verwenden: {1}"
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
 #: packages/core/src/app/components/PasswordGenerator.tsx
 #: packages/core/src/app/components/SshAgentRequests.tsx
 #: packages/core/src/app/components/ui/confirm-dialog.tsx
@@ -1256,9 +1299,17 @@ msgstr "Auf Datenlecks überprüft {when}"
 msgid "Checked for breaches just now"
 msgstr "Gerade eben auf Datenlecks überprüft"
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Checking for breaches…"
+msgstr "Prüfung auf Datenlecks…"
+
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Checking…"
 msgstr "Suche nach Updates…"
+
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Checklist"
+msgstr "Checkliste"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Choose a .bramble file"
@@ -1346,6 +1397,10 @@ msgstr "Wolke"
 msgid "Cloud backups"
 msgstr "Cloud-Backups"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Code"
+msgstr "Code"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 msgid "Code from the desktop app"
@@ -1358,6 +1413,10 @@ msgstr "Code gescannt"
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Codes are short-lived on purpose. Generate a new one when your other device is ready to scan it."
 msgstr "Codes sind absichtlich kurzlebig. Erstellen Sie einen neuen, wenn Ihr anderes Gerät zum Scannen bereit ist."
+
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Color"
+msgstr "Farbe"
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Combine into one"
@@ -1544,6 +1603,22 @@ msgstr "Kopiert"
 msgid "Copied {copied}"
 msgstr "Kopiert {copied}"
 
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}"
+msgstr "Nach {into} kopiert"
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}, without attachments. Everything is still in {from}."
+msgstr "Nach {into} kopiert, ohne Anhänge. Alles ist weiterhin in {from}."
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}. Attachments stayed in {from}."
+msgstr "Nach {into} kopiert. Anhänge sind in {from} geblieben."
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Copied to {into}. They're still in {from} too."
+msgstr "Nach {into} kopiert. Sie sind auch noch in {from}."
+
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 #~ msgid "Copies {browserName}'s entries and files into {desktopName}. Exact duplicates are skipped; near-duplicates are held for you to review."
 #~ msgstr "Kopiert die Einträge und Dateien von {browserName} in {desktopName}. Exakte Duplikate werden übersprungen; Fast-Duplikate werden für Sie zur Überprüfung zurückgehalten."
@@ -1618,6 +1693,10 @@ msgstr "Die Desktop-App konnte nicht erreicht werden."
 msgid "Could not sync with the desktop app."
 msgstr "Konnte nicht mit der Desktop-App synchronisiert werden."
 
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Couldn't check for breaches"
+msgstr "Prüfung auf Datenlecks nicht möglich"
+
 #. placeholder {0}: (e as Error).message
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Couldn't export the backup: {0}"
@@ -1655,6 +1734,10 @@ msgstr "Der 2FA-Code konnte nicht gespeichert werden. Versuchen Sie es erneut."
 #: packages/core/src/hooks/useVault.tsx
 msgid "Couldn't save the master password. Please try again."
 msgstr "Das Master-Passwort konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+
+#: packages/core/src/app/components/VaultSwitcher.tsx
+msgid "Couldn't switch vaults."
+msgstr "Tresore konnten nicht gewechselt werden."
 
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
 msgid "Couldn't unlock the vault."
@@ -1734,8 +1817,8 @@ msgstr "Erstellt {0}"
 
 #. placeholder {0}: formatDate(v.createdAt)
 #: packages/core/src/app/components/VaultChoiceList.tsx
-msgid "Created on {0}"
-msgstr "Erstellt am {0}"
+#~ msgid "Created on {0}"
+#~ msgstr "Erstellt am {0}"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 msgid "Creating…"
@@ -2007,6 +2090,10 @@ msgstr "Duplizieren"
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Duplicate entry"
 msgstr "Eintrag duplizieren"
+
+#: packages/core/src/app/components/EntryRow.tsx
+msgid "Easy to guess"
+msgstr "Leicht zu erraten"
 
 #: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
@@ -2315,6 +2402,10 @@ msgstr "Blume"
 msgid "Folder"
 msgstr "Ordner"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Formatting"
+msgstr "Formatierung"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Frequency"
 msgstr "Häufigkeit"
@@ -2414,6 +2505,10 @@ msgstr "Hut"
 msgid "Have a pairing code from another device? Add a vault and choose \"Join a device\" to sync its vault onto this one. Once enrolled, devices sync automatically in the background while unlocked, no button or window needed."
 msgstr "Haben Sie einen Kopplungscode von einem anderen Gerät? Fügen Sie einen Tresor hinzu und wählen Sie „Gerät beitreten“, um den Tresor des anderen Geräts auf dieses Gerät zu synchronisieren. Nach der Registrierung synchronisieren sich Geräte automatisch im Hintergrund, solange sie entsperrt sind – ganz ohne Schaltfläche oder Fenster."
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Heading"
+msgstr "Überschrift"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Headphones"
 msgstr "Kopfhörer"
@@ -2475,6 +2570,10 @@ msgstr "Enthält {passkeys} Passkeys"
 #: packages/core/src/app/components/EntryRow.tsx
 msgid "Holds a passkey"
 msgstr "Enthält einen Passkey"
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Honey"
+msgstr "Honig"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Horse"
@@ -2647,6 +2746,10 @@ msgstr "Enthält einen Passkey, den die angezeigte Version nicht enthält."
 msgid "it's in an old encrypted format"
 msgstr "es ist in einem alten verschlüsselten Format"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Italic"
+msgstr "Kursiv"
+
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "item"
 msgstr "Element"
@@ -2692,6 +2795,10 @@ msgstr "Tresor beitreten"
 #: packages/core/src/hooks/useVault.tsx
 msgid "KDBX export isn't available here."
 msgstr "KDBX-Export ist hier nicht verfügbar."
+
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Keep a copy in {here}"
+msgstr "Kopie in {here} behalten"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Keep a copy of this vault"
@@ -2812,6 +2919,10 @@ msgstr "Später"
 msgid "Latest only"
 msgstr "Nur die neueste"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Leaf"
+msgstr "Blatt"
+
 #: packages/core/src/app/components/ReviewNudgeCard.tsx
 #: packages/core/src/app/screens/Settings/components/AboutSection.tsx
 msgid "Leave a review"
@@ -2855,6 +2966,7 @@ msgstr "Leuchte"
 msgid "Light bulb"
 msgstr "Glühbirne"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkBanner.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -3009,6 +3121,26 @@ msgstr "Masterpasswort aktualisiert."
 msgid "Matching tags"
 msgstr "Passende Tags"
 
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: couldn't read the file."
+msgstr "Metadaten beibehalten: Die Datei konnte nicht gelesen werden."
+
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: the file is encrypted."
+msgstr "Metadaten beibehalten: Die Datei ist verschlüsselt."
+
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: the file is signed."
+msgstr "Metadaten beibehalten: Die Datei ist signiert."
+
+#: packages/core/src/app/entry-modes/attachments.tsx
+msgid "Metadata kept: this file type isn't supported yet."
+msgstr "Metadaten beibehalten: Dieser Dateityp wird noch nicht unterstützt."
+
+#: packages/core/src/app/screens/Settings/components/MiscSection.tsx
+msgid "Misc"
+msgstr "Sonstiges"
+
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Mode"
 msgstr "Modus"
@@ -3033,9 +3165,25 @@ msgstr "Mond"
 msgid "More options"
 msgstr "Weitere Optionen"
 
+#: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+msgid "Move"
+msgstr "Verschieben"
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Move this line to the top of ~/.ssh/config"
 msgstr "Diese Zeile an den Anfang von ~/.ssh/config verschieben"
+
+#: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
+msgid "Move to another vault"
+msgstr "In einen anderen Tresor verschieben"
+
+#: packages/core/src/app/bulk-actions/move.tsx
+msgid "Move to vault"
+msgstr "In den Tresor verschieben"
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "Moved to {into}"
+msgstr "Nach {into} verschoben"
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Moves {browserName}'s entries and files into {desktopName}. Exact duplicates are skipped; near-duplicates are held for you to review."
@@ -3262,6 +3410,10 @@ msgstr "Es wurde nichts Brauchbares übergeben. Öffnen Sie die 2FA-Seite der We
 msgid "Nothing was linked."
 msgstr "Es wurde nichts verknüpft."
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Numbered list"
+msgstr "Nummerierte Liste"
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #~ msgid "Numbers match, approve"
 #~ msgstr "Genehmigen"
@@ -3465,6 +3617,7 @@ msgstr "Bezahlte Zeit endet am {date}"
 msgid "Pair with another device"
 msgstr "Mit einem anderen Gerät koppeln"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Pairing code"
 msgstr "Kopplungscode"
@@ -3688,6 +3841,10 @@ msgstr "Tasten drücken…"
 msgid "Press the new shortcut"
 msgstr "Drücken Sie die neue Tastenkombination"
 
+#: packages/core/src/app/components/ui/notes-field.tsx
+msgid "Preview"
+msgstr "Vorschau"
+
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "private key"
 msgstr "Privater Schlüssel"
@@ -3871,6 +4028,10 @@ msgstr "URL entfernen"
 msgid "Removed tag {removed}. {0} tags."
 msgstr "Tag {removed} entfernt. {0} Tags."
 
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
+msgid "Removes location, device and author details from files you attach."
+msgstr "Entfernt Standort-, Geräte- und Autorenangaben aus angehängten Dateien."
+
 #: packages/core/src/app/bulk-actions/tags.tsx
 #: packages/core/src/app/entry-modes/attachments.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -3934,6 +4095,10 @@ msgstr "Zurücksetzen"
 msgid "Resetting invalidates your old code."
 msgstr "Durch das Zurücksetzen wird Ihr alter Code ungültig."
 
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "Resolve sync conflicts first, or keep a copy here."
+msgstr "Beheben Sie zuerst Sync-Konflikte oder behalten Sie hier eine Kopie."
+
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore"
@@ -3995,6 +4160,10 @@ msgstr "Rakete"
 msgid "Rooster"
 msgstr "Hahn"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Rose"
+msgstr "Rosé"
+
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Rotate secret"
 msgstr "Geheimnis rotieren"
@@ -4022,6 +4191,15 @@ msgstr "Die Rotation ist fehlgeschlagen und nichts wurde geändert. Entsperren S
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Runs quietly in the menu bar so scheduled backups happen without you opening the app."
 msgstr "Läuft unauffällig in der Menüleiste, damit geplante Backups erfolgen, ohne dass Sie die App öffnen."
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Rust"
+msgstr "Rost"
+
+#. placeholder {0}: filtered.length
+#: packages/core/src/app/screens/VaultHome/VaultHome.tsx
+msgid "Same password ({0})"
+msgstr "Gleiches Passwort ({0})"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Santa"
@@ -4158,6 +4336,10 @@ msgstr "Nach links scrollen"
 #: packages/core/src/app/components/ui/scroll-edges.tsx
 msgid "Scroll right"
 msgstr "Nach rechts scrollen"
+
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
+msgid "Scrub metadata"
+msgstr "Metadaten bereinigen"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Search #{importedTag} to find them."
@@ -4326,6 +4508,10 @@ msgstr "Zeigt eine Karte zum Speichern/Aktualisieren in der Ecke der Seite an, w
 #~ msgid "Show a save / update card in the corner of the page when you sign in with credentials Vault doesn't have."
 #~ msgstr "Anzeige einer Speicher-/Aktualisierungskarte in der Ecke der Seite bei Anmeldung mit Zugangsdaten, die im Tresor fehlen."
 
+#: packages/core/src/app/screens/VaultHome/VaultHome.tsx
+msgid "Show all items"
+msgstr "Alle Einträge anzeigen"
+
 #: packages/core/src/app/screens/VaultHome/VaultSearchBar.tsx
 msgid "Show archived items"
 msgstr "Archivierte Einträge anzeigen"
@@ -4371,6 +4557,10 @@ msgstr "Vorheriges Passwort anzeigen"
 msgid "Show private key"
 msgstr "Privaten Schlüssel anzeigen"
 
+#: packages/core/src/app/components/EntryRow.tsx
+msgid "Show same password"
+msgstr "Gleiches Passwort anzeigen"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Show this entry in the autofill dropdown. When off, it's never auto-filled but stays in your vault."
 msgstr "Anzeige dieses Eintrags im Autofüll-Dropdown. Ist diese Funktion deaktiviert, wird der Eintrag niemals automatisch ausgefüllt, verbleibt jedoch in Ihrem Tresor."
@@ -4403,6 +4593,14 @@ msgstr "Stummschaltete Websites"
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Skip your password on this device with {name}."
 #~ msgstr "Überspringen Sie Ihr Passwort auf diesem Gerät mit {name}."
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Sky"
+msgstr "Himmel"
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Slate"
+msgstr "Schiefer"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Smiley"
@@ -4562,7 +4760,13 @@ msgstr "Synchronisieren Sie diesen Tresor mit der Bramble-Erweiterung und fülle
 msgid "Sync with the desktop app"
 msgstr "Mit der Desktop-App synchronisieren"
 
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "Synced"
+msgstr "Synchronisiert"
+
 #. placeholder {0}: devices.length
+#. placeholder {0}: s.devices
+#: packages/core/src/app/components/VaultChoiceList.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Synced · {0} devices"
 msgstr "Synchronisiert · {0} Geräte"
@@ -4625,6 +4829,10 @@ msgstr "Tappen Sie Ihren Schlüssel..."
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Tap-to-unlock keys are removed from this vault and have to be added again. Your master password keeps working."
 msgstr "Schlüssel für „Zum Entsperren tippen“ werden aus diesem Tresor entfernt und müssen erneut hinzugefügt werden. Ihr Master-Passwort funktioniert weiterhin."
+
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Teal"
+msgstr "Petrol"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Telephone"
@@ -4852,6 +5060,28 @@ msgstr "Es gibt keine Zurücksetzung durch den Anbieter. Merken Sie sich dieses 
 msgid "These destinations belong to the vault you're in. Every vault keeps its own targets and its own backup folder."
 msgstr "Diese Ziele gehören zu dem Tresor, in dem Sie sich befinden. Jeder Tresor verwaltet seine eigenen Ziele und seinen eigenen Sicherungsordner."
 
+#. placeholder {0}: nameOf(move.into)
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "These didn't copy to {0}."
+msgstr "Diese wurden nicht nach {0} kopiert."
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+#~ msgid "These didn't copy to {into}."
+#~ msgstr "Diese wurden nicht nach {into} kopiert."
+
+#: packages/core/src/app/components/MoveEntriesDialog.tsx
+msgid "These didn't move."
+msgstr "Diese wurden nicht verschoben."
+
+#. placeholder {0}: nameOf(move.from)
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+msgid "These didn't move. They're still in {0}."
+msgstr "Diese wurden nicht verschoben. Sie sind weiterhin in {0}."
+
+#: packages/core/src/app/hooks/useVaultTransfer.tsx
+#~ msgid "These didn't move. They're still in {from}."
+#~ msgstr "Diese wurden nicht verschoben. Sie sind noch in {from}."
+
 #: packages/core/src/hooks/useVault.tsx
 msgid "These versions changed while you were comparing them. Have another look."
 msgstr "Diese Versionen wurden geändert, während Sie sie verglichen haben. Bitte sehen Sie sich die Versionen noch einmal an."
@@ -5003,8 +5233,20 @@ msgstr "Dieses Gerät"
 msgid "This device can't add devices right now: your other devices no longer recognize it. Disconnect, then join again with a code from another device."
 msgstr "Dieses Gerät kann derzeit keine Geräte hinzufügen: Ihre anderen Geräte erkennen es nicht mehr. Trennen Sie die Verbindung und treten Sie dann mit einem Code von einem anderen Gerät erneut bei."
 
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "This device doesn't trust the mailbox's certificate"
+msgstr "Dieses Gerät vertraut dem Zertifikat des Postfachs nicht"
+
+#: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
+msgid "This device needs an https:// address for the mailbox"
+msgstr "Dieses Gerät benötigt eine https://-Adresse für das Postfach"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "this device only"
+msgstr "Nur dieses Gerät"
+
+#: packages/core/src/app/components/VaultChoiceList.tsx
+msgid "This device only"
 msgstr "Nur dieses Gerät"
 
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
@@ -5174,6 +5416,10 @@ msgstr "Angebot zum Speichern von Anmeldedaten umschalten"
 msgid "Toggle passcode fallback"
 msgstr "Passcode-Fallback umschalten"
 
+#: packages/core/src/app/screens/Settings/components/AttachmentsSection.tsx
+msgid "Toggle scrub metadata"
+msgstr "Metadatenbereinigung umschalten"
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Toggle SSH agent"
 msgstr "SSH-Agent umschalten"
@@ -5255,6 +5501,7 @@ msgstr "Trophäe"
 msgid "Trumpet"
 msgstr "Trompete"
 
+#: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/ErrorBoundary.tsx
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -5348,6 +5595,14 @@ msgstr "Den Tresor vor dem Rotieren entsperren."
 #: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before setting a master password."
 msgstr "Entsperren Sie den Tresor, bevor Sie ein Master-Passwort festlegen."
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock to finish copying."
+msgstr "Entsperren Sie, um das Kopieren abzuschließen."
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock to finish moving."
+msgstr "Entsperren Sie, um das Verschieben abzuschließen."
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock Vault"
@@ -5627,6 +5882,10 @@ msgstr "Wert"
 msgid "Vault added"
 msgstr "Tresor hinzugefügt"
 
+#: packages/core/src/app/components/VaultColorPicker.tsx
+msgid "Vault color"
+msgstr "Tresorfarbe"
+
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
@@ -5712,9 +5971,14 @@ msgstr "Warten auf die Desktop-App…"
 msgid "Waiting for your key…"
 msgstr "Warte auf Ihren Schlüssel…"
 
+#: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
 msgid "Weak"
 msgstr "Schwach"
+
+#: packages/core/src/app/entry-modes/login.tsx
+msgid "Weak password"
+msgstr "Schwaches Passwort"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "WebDAV URL"
