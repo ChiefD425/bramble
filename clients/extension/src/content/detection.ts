@@ -504,7 +504,7 @@ function looksLikeUsername(el: HTMLInputElement): boolean {
 }
 
 /** Latest text/email input appearing before `password` in DOM order, or null. */
-function findUsernameNearPassword(
+export function findUsernameNearPassword(
 	password: HTMLInputElement,
 	scan: PageScan = createScan(password.ownerDocument),
 ): HTMLInputElement | null {

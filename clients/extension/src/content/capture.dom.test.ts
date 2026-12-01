@@ -393,4 +393,16 @@ describe("a suggested password is captured again on submit", () => {
 		onSubmit(document.getElementById("f"));
 		expect(captures()[0]?.username).toBe("me@example.com");
 	});
+
+	it("keeps that pairing when the password is shown as text", () => {
+		document.body.insertAdjacentHTML(
+			"afterbegin",
+			`<form><input type="email" autocomplete="username" value="signin@example.com" />
+			<input type="password" autocomplete="current-password" /></form>`,
+		);
+		pass.type = "text";
+		invalidatePageFields();
+		onSubmit(document.getElementById("f"));
+		expect(captures()[0]?.username).toBe("me@example.com");
+	});
 });

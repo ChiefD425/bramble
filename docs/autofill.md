@@ -970,7 +970,8 @@ typed yet, and the card may be dismissed or lost before the account exists. So
 the first submit captures even if the pick-time card was dismissed.
 
 It fires only while a field on the page still holds the suggestion, and takes the
-username paired with that field (`loginFieldsFor`), not the page's main login
+username paired with that field (`findUsernameNearPassword`, which also works
+once a show-password toggle makes it a text field), not the page's main login
 form. A submit or button click counts only for the form holding the suggestion,
 and Enter only in a password box that holds it. A `type="button"` Cancel inside
 that form, or any button on a page with no forms, cannot be told from a submit
