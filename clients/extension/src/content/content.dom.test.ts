@@ -657,6 +657,24 @@ describe("content: strong-password suggestion on signup", () => {
 		);
 	});
 
+	it("pairs a pick-time username that comes after the password", () => {
+		const pass = document.getElementById("pass") as HTMLInputElement;
+		const user = document.getElementById("user") as HTMLInputElement;
+		user.value = "me@example.com";
+		pass.closest("form")?.append(user);
+		invalidatePageFields();
+		pass.focus();
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins: [] }) });
+
+		onSuggestedCb?.();
+		expect(safeSendMessage).toHaveBeenCalledWith(
+			expect.objectContaining({
+				type: "CORNER_PROMPT_CAPTURE",
+				payload: expect.objectContaining({ username: "me@example.com" }),
+			}),
+		);
+	});
+
 	it("still captures as a new login after the picker suppresses the anchor autocomplete", () => {
 		// Regression: the real picker rewrites the anchor's autocomplete to "off" to
 		// suppress the native dropdown, which erases the new-password token. Classifying

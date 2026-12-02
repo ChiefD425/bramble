@@ -14,12 +14,12 @@ import {
 	composedTarget,
 	couldBeCandidate,
 	deepActiveElement,
-	findUsernameNearPassword,
 	hasInteractiveCaptcha,
 	isCandidate,
 	isRendered,
 	kindOf,
 	pageUsesShadowDom,
+	usernameFieldFor,
 } from "./detection";
 import { getPageFields, invalidatePageFields } from "./field-model";
 import {
@@ -667,7 +667,7 @@ function applyGeneratedPassword(field: HTMLInputElement): void {
 	const { password, newLogin } = suggestion;
 	if (!fillPasswordFields(signupPasswordFields(field), password)) return;
 	// Grab whatever username/email the user already typed; the password is ours.
-	const username = findUsernameNearPassword(field)?.value ?? "";
+	const username = usernameFieldFor(field)?.value ?? "";
 	// A signup creates a NEW login; setting a password (reset, rotation, change form) rotates
 	// the existing one. Tell the background so a login already saved for this site doesn't turn
 	// a signup into an "update" -- and, just as importantly, so a reset doesn't duplicate it.

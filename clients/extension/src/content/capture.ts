@@ -5,10 +5,10 @@ import {
 	deepQueryAll,
 	detectLoginFields,
 	findNewPasswordOnChangeForm,
-	findUsernameNearPassword,
 	hasInteractiveCaptcha,
 	isRendered,
 	otpInputs,
+	usernameFieldFor,
 } from "./detection";
 import { getLastFilledPassword } from "./fill";
 import { onTeardown, safeSendMessage } from "./lifecycle";
@@ -108,12 +108,8 @@ function buildCapture(submitted?: Element | null): Captured | null {
 		const field = holders.find(isRendered) ?? holders[0];
 		if (!field) return null;
 		// Paired with the suggestion's own field, not the page's main login form (a sign-in beside it).
-		const userField = findUsernameNearPassword(field);
-		const form = closestAcrossShadow(field, "form");
-		const username =
-			userField?.value ??
-			deepQuery<HTMLInputElement>('input[autocomplete~="username"]', form ?? document)?.value ??
-			"";
+		const userField = usernameFieldFor(field);
+		const username = userField?.value ?? "";
 		const usernameTyped = !!userField && typedValues.get(userField) === username;
 		return { username, password, newLogin, field, generated: true, usernameTyped };
 	}

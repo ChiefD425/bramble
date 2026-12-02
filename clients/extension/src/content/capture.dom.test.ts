@@ -405,4 +405,10 @@ describe("a suggested password is captured again on submit", () => {
 		onSubmit(document.getElementById("f"));
 		expect(captures()[0]?.username).toBe("me@example.com");
 	});
+
+	it("finds an email field that comes after the password", () => {
+		document.getElementById("f")?.append(user);
+		onSubmit();
+		expect(captures()[0]?.username).toBe("me@example.com");
+	});
 });
