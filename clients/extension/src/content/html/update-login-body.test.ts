@@ -55,7 +55,7 @@ describe("updateLoginBody", () => {
 			newUsername: "<me>@example.com",
 		});
 		expect(out).toContain("fieldUsername");
-		expect(out).toContain("<div>&lt;me&gt;@example.com</div>");
+		expect(out).toContain('<div data-tp-text="&lt;me&gt;@example.com"></div>');
 		expect(out).not.toContain("()");
 	});
 

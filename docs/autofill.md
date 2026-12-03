@@ -648,6 +648,28 @@ sites; the one header that blocks it is `Cross-Origin-Embedder-Policy:
 require-corp`, where the readiness handshake times out and the content script
 falls back to the closed-shadow dropdown.
 
+The closed-shadow fallback's rows and the corner cards draw vault text (entry
+names and their initials, usernames, a card's `•••• 1234`, a suggested
+password, the passkey card's accounts, an alias provider's error message) as
+**CSS generated content**: the markup holds it in a `data-tp-text` attribute,
+and `[data-tp-text]::before { content: attr(data-tp-text) }` draws it. None of
+it is a text node in the page's document, so the page's text search
+(`window.find`) doesn't match it and a user's drag-selection can't take it,
+while assistive technology still reads it. Firefox runs a label's generated
+text together across `<div>`s, so the update card's lines are block `<span>`s,
+which keeps each radio's name spaced. Text that comes from the vault or the
+extension goes the same way on these surfaces: `drawn-text.dom.test.ts` allows
+only labels, symbols and the page's own words as text, and
+`e2e/extension/page-ui-text.spec.ts` and `e2e/firefox/page-ui-text.mjs` check
+the real UI.
+
+The same surfaces name only generic font families (`system-ui`, `sans-serif`,
+`monospace`), and their buttons inherit them. A page's own `@font-face` can take
+any family name, and a face it declares under one our UI draws with loads for
+the characters drawn, which the page sees in `document.fonts`. `ui-monospace`
+is no exception in Chromium, which has no such keyword. `page-fonts.test.ts`
+holds the stylesheets to this, and the two e2e files check it in the browsers.
+
 The iframe holds **no secrets**. It receives only summaries (name + masked
 secondary) over `postMessage` and reports the user's pick back; the fill still
 happens in the content script against the real page inputs, and the background

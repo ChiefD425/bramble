@@ -21,7 +21,7 @@ export function updateLoginBody({
 	let candidatesBody = html`
 		<div class="tp-row">
 			<div class="tp-label">${t("fieldAccount")}</div>
-			<div>${candidates[0]?.name ?? ""} ${candidates[0]?.username ? [html`<span style="color: rgba(235,235,245,0.55)">(${candidates[0].username})</span>`] : []}</div>
+			<div><span data-tp-text="${candidates[0]?.name ?? ""}"></span>${candidates[0]?.username ? [html` <span style="color: rgba(235,235,245,0.55)" data-tp-text="(${candidates[0].username})"></span>`] : []}</div>
 			<input type="hidden" name="tp-update-target" value="${candidates[0]?.id ?? ""}" />
 		</div>
 	`;
@@ -36,8 +36,8 @@ export function updateLoginBody({
 						<label class="tp-candidate">
 							<input type="radio" name="tp-update-target" value="${c.id}" />
 							<div>
-								<div class="tp-cand-name">${c.name}</div>
-								<div class="tp-cand-user">${c.username}</div>
+								<span class="tp-cand-name" data-tp-text="${c.name}"></span>
+								<span class="tp-cand-user" data-tp-text="${c.username}"></span>
 							</div>
 						</label>
 					`,
@@ -52,7 +52,7 @@ export function updateLoginBody({
 			? html`
 				<div class="tp-row">
 					<div class="tp-label">${t("fieldUsername")}</div>
-					<div>${newUsername}</div>
+					<div data-tp-text="${newUsername}"></div>
 				</div>
 			`
 			: "";

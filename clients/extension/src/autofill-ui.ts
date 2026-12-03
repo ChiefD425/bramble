@@ -141,7 +141,7 @@ const STYLE = `
 		border: 1px solid var(--tp-border);
 		border-radius: 16px;
 		box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.15);
-		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+		font-family: system-ui, sans-serif;
 		font-size: calc(13px * var(--tp-text-scale, 1));
 		color: var(--tp-foreground);
 		text-align: left;
@@ -180,6 +180,7 @@ const STYLE = `
 		color: var(--tp-muted);
 	}
 	.tp-avatar-locked svg { width: 20px; height: 20px; }
+	[data-tp-text]::before { content: attr(data-tp-text); }
 	.tp-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 	.tp-name {
 		font-weight: 600;
@@ -300,7 +301,7 @@ function aliasRow(row: AliasRowState): string {
 			</div>
 			<div class="tp-text">
 				<span class="tp-name">${t("aliasFailed")}</span>
-				<span class="tp-user">${row.message ?? t("aliasRetry")}</span>
+				<span class="tp-user" data-tp-text="${row.message ?? t("aliasRetry")}"></span>
 			</div>
 		</div>
 	`;
