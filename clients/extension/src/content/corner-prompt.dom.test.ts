@@ -104,6 +104,7 @@ describe("save card username", () => {
 
 	function card(payload: CornerPromptPayload = save) {
 		const root = mount(payload);
+		vi.advanceTimersByTime(1000);
 		const box = root.querySelector<HTMLInputElement>("#tp-username");
 		const frame = root.querySelector<HTMLIFrameElement>("iframe.tp-field");
 		if (!box || !frame) throw new Error("card has no Username box");
@@ -317,6 +318,49 @@ describe("update card with two logins for the site", () => {
 	});
 });
 
+describe("save and update consent", () => {
+	const login = { hostname: "example.com", promptId: "p8" };
+	const save = {
+		...login,
+		kind: "save-login" as const,
+		locked: false,
+		username: "alice",
+		password: "pw",
+	};
+	const update = {
+		...login,
+		kind: "update-login" as const,
+		locked: false,
+		candidates: [{ id: "e1", name: "Example", username: "alice" }],
+		newPassword: "pw2",
+	};
+
+	it.each([
+		["save", save],
+		["save-unlock-first", { ...save, locked: true }],
+		["update", update],
+		["save-new", update],
+	])("ignores an early or hidden %s click", async (action, payload) => {
+		const root = mount(payload);
+		const click = async () => {
+			root.querySelector<HTMLElement>(`[data-tp-action="${action}"]`)?.click();
+			await vi.advanceTimersByTimeAsync(0);
+		};
+
+		await click();
+		vi.advanceTimersByTime(1000);
+		h.legible = false;
+		await click();
+		expect(h.sent).toEqual([]);
+		expect(document.getElementById("bramble-corner-prompt")).not.toBeNull();
+
+		h.legible = true;
+		await click();
+		expect(h.sent).toHaveLength(1);
+		expect(document.getElementById("bramble-corner-prompt")).toBeNull();
+	});
+});
+
 describe("save card survives the page replacing its body", () => {
 	const save = {
 		kind: "save-login" as const,
@@ -340,6 +384,22 @@ describe("save card survives the page replacing its body", () => {
 		document.body.innerHTML = "<h1>Welcome</h1>";
 		await flush();
 		expect(document.querySelector(CARD)).not.toBeNull();
+	});
+
+	it("waits again before taking a save once it is put back", async () => {
+		const root = mount(save);
+		const click = async () => {
+			root.querySelector<HTMLElement>('[data-tp-action="save"]')?.click();
+			await flush();
+		};
+		vi.advanceTimersByTime(1000);
+		await swapBody();
+		await click();
+		expect(h.sent).toEqual([]);
+
+		vi.advanceTimersByTime(600);
+		await click();
+		expect(h.sent).toHaveLength(1);
 	});
 
 	it("stays gone once the user has answered", async () => {

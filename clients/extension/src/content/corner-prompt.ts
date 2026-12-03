@@ -56,11 +56,20 @@ const remounter = new MutationObserver(() => {
 		return;
 	}
 	document.body.appendChild(cornerPromptEl);
+	// Back on screen is newly on screen: the early-click wait starts over.
+	cornerShownAt = Date.now();
 });
 
-// Passkey consent counts only on a card the user can see, and not in its first moments (a click
-// aimed at whatever sat there before): a page could otherwise fade or cover it under the cursor.
-const PASSKEY_CONSENT = new Set(["passkey-approve", "passkey-pick"]);
+// Consent counts only on a card the user can see, and not in its first moments (a click aimed
+// at whatever sat there before): a page could otherwise fade or cover it under the cursor.
+const NEEDS_CONSENT = new Set([
+	"passkey-approve",
+	"passkey-pick",
+	"save",
+	"save-new",
+	"update",
+	"save-unlock-first",
+]);
 
 function consentClickCounts(): boolean {
 	if (!cornerPromptEl || !hostIsTrustworthy(cornerPromptEl)) return false;
@@ -262,7 +271,7 @@ function handleCornerCardClick(e: Event): void {
 	if (!actionEl || !cornerShadow?.contains(actionEl)) return;
 	const action = actionEl.dataset.tpAction;
 	if (!action || !currentPrompt) return;
-	if (PASSKEY_CONSENT.has(action) && !consentClickCounts()) return;
+	if (NEEDS_CONSENT.has(action) && !consentClickCounts()) return;
 
 	if (action === "toggle-password") {
 		const pw = cornerShadow.querySelector<HTMLInputElement>("#tp-password");

@@ -740,6 +740,11 @@ removing it cannot loop with the content script. Passkey cards are not put back.
 A redirect to another registrable domain still leaves the card behind, because the
 stash is keyed to the domain that was captured.
 
+Save, Update and Save as new (unlock-first too) ignore a click in the card's
+first 500 ms, counted again when it is put back, and a click on a card that is
+hidden or covered. The ignored click gives no feedback. This narrows, but does
+not close, a page script raising the card under a click.
+
 ### Typing on the card
 
 The card sits in a closed shadow root in the page. That hides its DOM from the
