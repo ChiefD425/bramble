@@ -1442,6 +1442,14 @@ msgstr "I codici sono volutamente a breve durata. Ne generi uno nuovo quando l'a
 msgid "Color"
 msgstr "Colore"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Colors"
+msgstr "Colori"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+#~ msgid "Colors, and light or dark mode"
+#~ msgstr "Colori e modalità chiara o scura"
+
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Combine into one"
 msgstr "Combina in uno"
@@ -5522,6 +5530,10 @@ msgstr "Questo vault non ha una password impostata."
 msgid "This vault syncs with the desktop app."
 msgstr "Questo vault si sincronizza con l'app desktop."
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "This vault's colors, and light or dark mode"
+msgstr "I colori di questa cassaforte e la modalità chiara o scura"
+
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "This vault's entries didn't copy into the desktop's vault. They are still in the old vault."
 msgstr "Le voci di questa cassaforte non sono state copiate nella cassaforte del desktop. Sono ancora nella vecchia cassaforte."
@@ -5991,8 +6003,8 @@ msgid "Use digits only."
 msgstr "Usare solo cifre."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
-msgid "Use light, dark, or match your system"
-msgstr "Utilizza chiaro, scuro o quello del sistema"
+#~ msgid "Use light, dark, or match your system"
+#~ msgstr "Utilizza chiaro, scuro o quello del sistema"
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Use only digits, spaces or dashes."

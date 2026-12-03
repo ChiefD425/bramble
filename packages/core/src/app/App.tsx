@@ -19,6 +19,7 @@ import { PopOutProvider } from "./hooks/usePopOut";
 import { concealSecrets } from "./hooks/useRevealState";
 import { ThemeProvider } from "./hooks/useTheme";
 import { type TotpHandoff, useTotpHandoffRoute } from "./hooks/useTotpHandoffRoute";
+import { useShowVaultPalette } from "./hooks/useVaultName";
 import { VaultTransferProvider } from "./hooks/useVaultTransfer";
 import { LocaleGate } from "./LocaleGate";
 import { setPendingCreateEntry } from "./pending-create-entry";
@@ -70,6 +71,7 @@ function InnerApp({
 	const { isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway } = useVault();
 	const { ready: registryReady, vaults, activeId } = useVaultRegistry();
 	const { shell } = usePlatform();
+	useShowVaultPalette();
 	const vault = useMemo(
 		() => ({ isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway }),
 		[isLocked, ready, entries, unlockedWithRecoveryCode, lockedAway],
@@ -180,7 +182,7 @@ export default function App({
 		<ErrorBoundary>
 			<DisplayProvider>
 				<LocaleGate preferredLocale={preferredLocale}>
-					<ThemeProvider>
+					<ThemeProvider remember>
 						<ToastProvider>
 							{/* Mounted here, not in AppLayout: the background commits an "Unlock & save"
 							    DURING unlock, before the app chrome renders, so a listener scoped to the

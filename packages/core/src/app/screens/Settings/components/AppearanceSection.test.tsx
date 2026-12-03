@@ -13,6 +13,8 @@ import { AppearanceSection } from "./AppearanceSection";
 const h = vi.hoisted(() => ({
 	activated: [] as string[],
 	update: vi.fn(async () => {}),
+	palette: "bramble",
+	setPalette: [] as string[],
 }));
 vi.mock("../../../../i18n", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../../../../i18n")>()),
@@ -26,6 +28,10 @@ vi.mock("../../../../hooks/usePrefs", () => ({
 		update: h.update,
 	}),
 	isAutofillDensity: (value: unknown) => value === "compact" || value === "comfortable",
+}));
+vi.mock("../../../hooks/useVaultName", () => ({
+	useVaultPalette: () => h.palette,
+	useSetVaultPalette: () => async (id: string) => void h.setPalette.push(id),
 }));
 
 const platform = { target: "chromium", shell: {} } as unknown as Platform;
@@ -59,6 +65,8 @@ afterEach(() => {
 	localStorage.clear();
 	h.activated = [];
 	h.update.mockClear();
+	h.palette = "bramble";
+	h.setPalette = [];
 });
 
 describe("AppearanceSection language", () => {
@@ -120,5 +128,28 @@ describe("AppearanceSection text size", () => {
 		fireEvent.change(size(), { target: { value: "system" } });
 		expect(scale()).toBe("1.35");
 		expect(localStorage.getItem("vault-text-size")).toBeNull();
+	});
+});
+
+describe("AppearanceSection colors", () => {
+	const colors = () => screen.getByLabelText("Colors") as HTMLSelectElement;
+
+	it("shows the open vault's palette and sets it for that vault", () => {
+		h.palette = "catppuccin-macchiato";
+		mount();
+		expect(colors().value).toBe("catppuccin-macchiato");
+		fireEvent.change(colors(), { target: { value: "catppuccin-frappe" } });
+		expect(h.setPalette).toEqual(["catppuccin-frappe"]);
+	});
+
+	it("lists Catppuccin's flavors under one heading", () => {
+		mount();
+		const group = colors().querySelector("optgroup");
+		expect(group?.label).toBe("Catppuccin");
+		expect(Array.from(group?.children ?? []).map((o) => o.textContent)).toEqual([
+			"Frappé",
+			"Macchiato",
+			"Mocha",
+		]);
 	});
 });

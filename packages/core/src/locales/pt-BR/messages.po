@@ -1442,6 +1442,14 @@ msgstr "Os códigos têm vida curta intencionalmente. Gere um novo quando o outr
 msgid "Color"
 msgstr "Cor"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Colors"
+msgstr "Cores"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+#~ msgid "Colors, and light or dark mode"
+#~ msgstr "Cores e modo claro ou escuro"
+
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Combine into one"
 msgstr "Combinar em um"
@@ -5521,6 +5529,10 @@ msgstr "Este cofre não possui senha definida."
 msgid "This vault syncs with the desktop app."
 msgstr "Este cofre sincroniza com o app para desktop."
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "This vault's colors, and light or dark mode"
+msgstr "Cores deste cofre e modo claro ou escuro"
+
 #: packages/core/src/app/hooks/useDesktopLink.tsx
 msgid "This vault's entries didn't copy into the desktop's vault. They are still in the old vault."
 msgstr "As entradas deste cofre não foram copiadas para o cofre do aplicativo de desktop. Elas ainda estão no cofre antigo."
@@ -5990,8 +6002,8 @@ msgid "Use digits only."
 msgstr "Usar apenas dígitos."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
-msgid "Use light, dark, or match your system"
-msgstr "Usar claro, escuro ou combinar com o sistema"
+#~ msgid "Use light, dark, or match your system"
+#~ msgstr "Usar claro, escuro ou combinar com o sistema"
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Use only digits, spaces or dashes."
