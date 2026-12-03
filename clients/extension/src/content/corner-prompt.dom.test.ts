@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Anti-clickjacking on the passkey card: a page could fade or cover the card while it sits under
-// the cursor, turning an ordinary click into consent to sign in or save a passkey.
+// Anti-clickjacking on the corner card: a page could fade, cover or move the card under the
+// cursor, turning an ordinary click into consent to save, update or use a passkey.
 
 const h = vi.hoisted(() => ({ legible: true, sent: [] as unknown[] }));
 
@@ -358,6 +358,59 @@ describe("save and update consent", () => {
 		await click();
 		expect(h.sent).toHaveLength(1);
 		expect(document.getElementById("bramble-corner-prompt")).toBeNull();
+	});
+
+	const clickSave = async (root: ShadowRoot) => {
+		root.querySelector<HTMLElement>('[data-tp-action="save"]')?.click();
+		await vi.advanceTimersByTimeAsync(0);
+	};
+
+	it("waits again once a hidden card is shown", async () => {
+		const root = mount(save);
+		vi.advanceTimersByTime(1000);
+		h.legible = false;
+		vi.advanceTimersToNextFrame();
+		h.legible = true;
+		await clickSave(root);
+		expect(h.sent).toEqual([]);
+
+		vi.advanceTimersByTime(600);
+		await clickSave(root);
+		expect(h.sent).toHaveLength(1);
+	});
+
+	it("waits again once the card moves", async () => {
+		const root = mount(save);
+		vi.advanceTimersByTime(1000);
+		const host = document.getElementById("bramble-corner-prompt") as HTMLElement;
+		vi.spyOn(host, "getBoundingClientRect").mockReturnValue({
+			x: 0,
+			y: 300,
+			left: 0,
+			top: 300,
+			right: 320,
+			bottom: 500,
+			width: 320,
+			height: 200,
+			toJSON: () => ({}),
+		} as DOMRect);
+		vi.advanceTimersToNextFrame();
+		await clickSave(root);
+		expect(h.sent).toEqual([]);
+
+		vi.advanceTimersByTime(600);
+		await clickSave(root);
+		expect(h.sent).toHaveLength(1);
+	});
+
+	it("stops watching once the card is answered", () => {
+		const raf = vi.spyOn(globalThis, "requestAnimationFrame");
+		const root = mount(save);
+		vi.advanceTimersByTime(100);
+		root.querySelector<HTMLElement>('[data-tp-action="dismiss"]')?.click();
+		raf.mockClear();
+		vi.advanceTimersByTime(100);
+		expect(raf).not.toHaveBeenCalled();
 	});
 });
 

@@ -60,8 +60,9 @@ const remounter = new MutationObserver(() => {
 	cornerShownAt = Date.now();
 });
 
-// Consent counts only on a card the user can see, and not in its first moments (a click aimed
-// at whatever sat there before): a page could otherwise fade or cover it under the cursor.
+// Consent counts only on a card the user can see, and only once it has sat still and visible for
+// EARLY_CLICK_MS (a click aimed at whatever sat there before): a page could otherwise fade, cover
+// or move it under the cursor.
 const NEEDS_CONSENT = new Set([
 	"passkey-approve",
 	"passkey-pick",
@@ -76,8 +77,28 @@ function consentClickCounts(): boolean {
 	return Date.now() - cornerShownAt >= EARLY_CLICK_MS;
 }
 
+// The wait counts from the last frame the card was hidden, covered or moved, not from when it was
+// added: a page can otherwise hide or move it and bring it back under a click the user is making.
+let watchRaf = 0;
+let lastRect = "";
+
+function watchCard(): void {
+	const tick = () => {
+		if (!cornerPromptEl) return;
+		const r = cornerPromptEl.getBoundingClientRect();
+		const rect = `${r.left},${r.top},${r.width},${r.height}`;
+		if (rect !== lastRect || !hostIsTrustworthy(cornerPromptEl)) cornerShownAt = Date.now();
+		lastRect = rect;
+		watchRaf = requestAnimationFrame(tick);
+	};
+	lastRect = "";
+	watchRaf = requestAnimationFrame(tick);
+}
+
 function removeCornerPrompt(): void {
 	remounter.disconnect();
+	cancelAnimationFrame(watchRaf);
+	watchRaf = 0;
 	if (cornerPromptEl) {
 		cornerPromptEl.remove();
 		cornerPromptEl = null;
@@ -405,6 +426,7 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 	cornerShadow = shadow;
 	cornerShownAt = Date.now();
 	document.body.appendChild(root);
+	watchCard();
 	// Passkey cards are left alone: their consent rules assume the card was never moved.
 	if (payload.kind === "save-login" || payload.kind === "update-login") {
 		remounts = 0;
