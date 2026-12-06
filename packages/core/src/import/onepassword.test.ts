@@ -254,3 +254,154 @@ describe("parseOnePassword files", () => {
 		expect(res.attachments?.map((a) => a.name)).toEqual(["kept.txt"]);
 	});
 });
+
+// docs/identities.md, "Importing and exporting". An Identity item (category 004) as the .1pux
+// export writes it: field ids in sections, the address as one structured value.
+describe("parseOnePassword: identities", () => {
+	const identity = {
+		categoryUuid: "004",
+		overview: { title: "Personal" },
+		details: {
+			notesPlain: "home",
+			sections: [
+				{
+					fields: [
+						{ id: "firstname", title: "first name", value: { string: "Ada" } },
+						{ id: "initial", title: "initial", value: { string: "K" } },
+						{ id: "lastname", title: "last name", value: { string: "Lovelace" } },
+						{ id: "sex", title: "sex", value: { string: "female" } },
+						{ id: "birthdate", title: "birth date", value: { date: 651369600 } },
+						{ id: "company", title: "company", value: { string: "Analytical Engines" } },
+					],
+				},
+				{
+					fields: [
+						{
+							id: "address",
+							title: "address",
+							value: {
+								address: {
+									street: "12 St James's Square",
+									city: "London",
+									state: "Greater London",
+									zip: "SW1Y 4JH",
+									country: "gb",
+								},
+							},
+						},
+						{ id: "defphone", title: "default phone", value: { phone: "+44 20 7946 0000" } },
+						{ id: "cellphone", title: "mobile", value: { phone: "+44 7700 900123" } },
+					],
+				},
+				{
+					fields: [
+						{ id: "email", title: "email", value: { email: { email_address: "ada@example.com" } } },
+						{ id: "username", title: "username", value: { string: "ada" } },
+					],
+				},
+			],
+		},
+	};
+
+	it("makes an identity, its other fields kept under their titles", () => {
+		const res = parseOnePassword(pux(items(identity)), { identities: true });
+		expect(res.imported[0]).toEqual({
+			type: "identity",
+			name: "Personal",
+			notes: "home",
+			person: { first: "Ada", middle: "K", last: "Lovelace" },
+			email: "ada@example.com",
+			phone: "+44 20 7946 0000",
+			company: "Analytical Engines",
+			address: {
+				street: "12 St James's Square",
+				city: "London",
+				region: "Greater London",
+				postalCode: "SW1Y 4JH",
+				country: "GB",
+			},
+			birthday: "1990-08-23",
+			customFields: [
+				{ key: "sex", value: "female" },
+				{ key: "mobile", value: "+44 7700 900123" },
+				{ key: "username", value: "ada" },
+			],
+		});
+	});
+
+	// Field shapes as 1Password writes them (Bitwarden's importer test data, from real exports):
+	// a dropdown is a `menu` value, and a person may keep their email in a field they added.
+	it("keeps a dropdown's choice, and takes an added email or phone field for the identity's own", () => {
+		const added = {
+			categoryUuid: "004",
+			overview: {
+				title: "George",
+				url: "https://cv.example",
+				urls: [{ url: "https://cv.example" }],
+			},
+			details: {
+				sections: [
+					{
+						name: "name",
+						fields: [
+							{ id: "firstname", title: "first name", value: { string: "George" } },
+							{ id: "sex", title: "sex", value: { menu: "male" } },
+						],
+					},
+					{
+						name: "internet",
+						fields: [
+							{
+								id: "E-mail",
+								title: "E-mail",
+								value: { email: { email_address: "g@example.com", provider: "mail" } },
+							},
+							{ id: "Mobile", title: "Mobile", value: { phone: "4585555555" } },
+						],
+					},
+				],
+			},
+		};
+		const res = parseOnePassword(pux(items(added)), { identities: true });
+		expect(res.imported[0]).toMatchObject({
+			type: "identity",
+			person: { first: "George" },
+			email: "g@example.com",
+			phone: "4585555555",
+			customFields: [
+				{ key: "sex", value: "male" },
+				{ key: "URL", value: "https://cv.example" },
+			],
+		});
+	});
+
+	it("writes dates as dates on any item, not as seconds", () => {
+		const licence = {
+			categoryUuid: "103",
+			overview: { title: "Driver's licence" },
+			details: {
+				sections: [
+					{
+						fields: [
+							{ id: "expiry_date", title: "expiry date", value: { date: 1893499260 } },
+							{ id: "since", title: "member since", value: { monthYear: 202512 } },
+						],
+					},
+				],
+			},
+		};
+		expect(parseOnePassword(pux(items(licence))).imported[0]?.customFields).toEqual([
+			{ key: "expiry date", value: "2030-01-01" },
+			{ key: "member since", value: "12/2025" },
+		]);
+	});
+
+	it("keeps the address on the note while identities are off", () => {
+		const res = parseOnePassword(pux(items(identity)));
+		expect(res.imported[0]?.type).toBe("note");
+		expect(res.imported[0]?.customFields).toContainEqual({
+			key: "address",
+			value: "12 St James's Square, London, Greater London, SW1Y 4JH, gb",
+		});
+	});
+});

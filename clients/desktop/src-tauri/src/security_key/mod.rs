@@ -1,0 +1,439 @@
+//! Security-key unlock for the desktop app, whose webview has no usable WebAuthn. macOS and Linux
+//! talk to a USB key directly through authenticator-rs (Firefox's own CTAP stack; hid.rs); Windows
+//! goes through its WebAuthn API (windows.rs). Core's WebAuthn backend
+//! (src/adapters/security-key.ts) calls these commands. On macOS and Linux the PIN is typed into
+//! Bramble's own field and arrives with the request, so nothing waits on a prompt mid-ceremony;
+//! `security-key-status` events only say what the key needs (a touch, which key). Windows draws its
+//! own PIN and touch prompts. See docs/security-keys-desktop-firefox.md.
+
+use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
+use serde::{Deserialize, Serialize};
+use std::sync::{Arc, Mutex, OnceLock};
+use tauri::{AppHandle, Emitter};
+use zeroize::{Zeroize, Zeroizing};
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod hid;
+#[cfg(windows)]
+mod windows;
+
+const STATUS_EVENT: &str = "security-key-status";
+
+/// How long a ceremony waits for the key: about what the browsers give a WebAuthn prompt.
+#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+const TIMEOUT_MS: u64 = 120_000;
+
+/// What the key needs from the user right now. Serialized as `{ state }`.
+#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum Status {
+    /// No key has answered yet.
+    Insert,
+    Touch,
+    /// A second touch while a key is added: most keys hand over their secret only for a fresh one.
+    TouchAgain,
+    /// Several keys are plugged in: touch the one to use.
+    Choose,
+    Done,
+}
+
+pub type Emit = Arc<dyn Fn(Status) + Send + Sync>;
+
+/// A command's rejection. `code` "NotAllowedError" is WebAuthn's cancel-or-timeout, which core's
+/// copy already explains; PIN trouble gets its own code for the screen to show in place.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct KeyError {
+    pub code: &'static str,
+    pub message: String,
+    #[serde(rename = "attemptsLeft", skip_serializing_if = "Option::is_none")]
+    pub attempts_left: Option<u8>,
+}
+
+impl KeyError {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            attempts_left: None,
+        }
+    }
+
+    #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+    pub fn wrong_pin(attempts_left: Option<u8>) -> Self {
+        Self {
+            code: "PinWrong",
+            message: "Wrong PIN.".into(),
+            attempts_left,
+        }
+    }
+}
+
+#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+fn not_allowed() -> KeyError {
+    KeyError::new(
+        "NotAllowedError",
+        "The security key prompt was cancelled or timed out.",
+    )
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AllowIn {
+    credential_id_b64: String,
+    salt_b64: String,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateOut {
+    pub raw_id_b64: String,
+    pub prf_enabled: Option<bool>,
+    pub prf_first_b64: Option<String>,
+    pub uv: bool,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GetOut {
+    pub raw_id_b64: String,
+    pub prf_first_b64: Option<String>,
+    pub uv: bool,
+}
+
+#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+pub struct CreateReq {
+    pub rp_id: String,
+    pub user_name: String,
+    pub user_id: Vec<u8>,
+    pub salt: Vec<u8>,
+    /// The key's PIN, as typed in Bramble.
+    pub pin: Option<Zeroizing<String>>,
+    /// A first PIN for a key that has none; set before the key is added with it.
+    pub new_pin: Option<Zeroizing<String>>,
+    /// Credential ids this vault already holds: a key with one refuses to be added twice.
+    pub exclude: Vec<Vec<u8>>,
+}
+
+#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+pub struct GetReq {
+    pub rp_id: String,
+    /// (credential id, that slot's own salt)
+    pub allow: Vec<(Vec<u8>, Vec<u8>)>,
+    pub salt: Vec<u8>,
+    pub user_verification: String,
+    pub pin: Option<Zeroizing<String>>,
+}
+
+/// The ceremony in flight, if any. One at a time: a second would fight the first for the key.
+#[derive(Default)]
+pub struct SecurityKeys {
+    active: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
+}
+
+/// Ends the ceremony's turn when dropped, however it ended.
+#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+pub struct Guard<'a> {
+    keys: &'a SecurityKeys,
+}
+
+impl Drop for Guard<'_> {
+    fn drop(&mut self) {
+        *self.keys.lock() = None;
+    }
+}
+
+impl SecurityKeys {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<Arc<dyn Fn() + Send + Sync>>> {
+        self.active.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Take the key for one ceremony; `cancel` stops it.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+    pub fn begin(&self, cancel: Box<dyn Fn() + Send + Sync>) -> Result<Guard<'_>, KeyError> {
+        let mut active = self.lock();
+        if active.is_some() {
+            return Err(KeyError::new(
+                "Busy",
+                "Another security key request is already running.",
+            ));
+        }
+        *active = Some(Arc::from(cancel));
+        Ok(Guard { keys: self })
+    }
+
+    pub fn cancel(&self) {
+        let canceller = self.lock().clone();
+        if let Some(cancel) = canceller {
+            cancel();
+        }
+    }
+}
+
+/// The app's one ceremony slot, shared by every window.
+fn keys() -> &'static Arc<SecurityKeys> {
+    static KEYS: OnceLock<Arc<SecurityKeys>> = OnceLock::new();
+    KEYS.get_or_init(Default::default)
+}
+
+fn decode(b64: &str) -> Result<Vec<u8>, KeyError> {
+    B64.decode(b64)
+        .map_err(|_| KeyError::new("Internal", "Malformed security key request."))
+}
+
+fn secret_pin(pin: Option<String>) -> Option<Zeroizing<String>> {
+    pin.map(Zeroizing::new)
+}
+
+fn emitter(app: AppHandle) -> Emit {
+    Arc::new(move |status| {
+        let _ = app.emit(STATUS_EVENT, status);
+    })
+}
+
+/// What a ceremony needs from the app: where its status goes (macOS, Linux), and which window
+/// Windows' own dialog belongs to.
+struct Context {
+    #[cfg_attr(windows, allow(dead_code))]
+    emit: Emit,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    window: isize,
+}
+
+impl Context {
+    fn of(app: AppHandle) -> Self {
+        Self {
+            window: owner_window(&app),
+            emit: emitter(app),
+        }
+    }
+}
+
+/// The main window's handle; 0 lets Windows place its dialog itself.
+#[cfg(windows)]
+fn owner_window(app: &AppHandle) -> isize {
+    use tauri::Manager;
+    app.get_webview_window("main")
+        .and_then(|window| window.hwnd().ok())
+        .map_or(0, |hwnd| hwnd.0 as isize)
+}
+
+#[cfg(not(windows))]
+fn owner_window(_app: &AppHandle) -> isize {
+    0
+}
+
+async fn run_blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, KeyError> + Send + 'static,
+) -> Result<T, KeyError> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| KeyError::new("Internal", e.to_string()))?
+}
+
+/// How this build reaches a security key: "inline" when Bramble asks for the PIN itself (macOS,
+/// Linux), "system" when Windows asks in its own dialog (webauthn.dll API version 4 or later),
+/// "none" when it cannot reach one, which hides the feature.
+#[tauri::command]
+pub fn security_key_support() -> &'static str {
+    support()
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn support() -> &'static str {
+    "inline"
+}
+
+#[cfg(windows)]
+fn support() -> &'static str {
+    self::windows::support()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+fn support() -> &'static str {
+    "none"
+}
+
+/// Whether a FIDO key is plugged in right now, for the unlock screen to offer the PIN first.
+/// Async, so the once-a-second look never runs on the main thread.
+#[tauri::command]
+pub async fn security_key_present() -> bool {
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    return tauri::async_runtime::spawn_blocking(hid::key_present)
+        .await
+        .unwrap_or(false);
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    false
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn security_key_create(
+    app: AppHandle,
+    rp_id: String,
+    user_name: String,
+    user_id_b64: String,
+    salt_b64: String,
+    pin: Option<String>,
+    new_pin: Option<String>,
+    exclude_b64: Option<Vec<String>>,
+) -> Result<CreateOut, KeyError> {
+    let req = CreateReq {
+        rp_id,
+        user_name,
+        user_id: decode(&user_id_b64)?,
+        salt: decode(&salt_b64)?,
+        pin: secret_pin(pin),
+        new_pin: secret_pin(new_pin),
+        exclude: exclude_b64
+            .unwrap_or_default()
+            .iter()
+            .map(|id| decode(id))
+            .collect::<Result<_, _>>()?,
+    };
+    let cx = Context::of(app);
+    run_blocking(move || create_here(cx, req)).await
+}
+
+#[tauri::command]
+pub async fn security_key_get(
+    app: AppHandle,
+    rp_id: String,
+    allow: Vec<AllowIn>,
+    salt_b64: String,
+    user_verification: String,
+    pin: Option<String>,
+) -> Result<GetOut, KeyError> {
+    let pin = secret_pin(pin);
+    let allow = allow
+        .iter()
+        .map(|a| Ok((decode(&a.credential_id_b64)?, decode(&a.salt_b64)?)))
+        .collect::<Result<Vec<_>, KeyError>>()?;
+    let req = GetReq {
+        rp_id,
+        allow,
+        salt: decode(&salt_b64)?,
+        user_verification,
+        pin,
+    };
+    let cx = Context::of(app);
+    run_blocking(move || get_here(cx, req)).await
+}
+
+#[tauri::command]
+pub fn security_key_cancel() {
+    cancel_waiting();
+}
+
+/// End a request still waiting on the key, as closing or hiding the window does: a window rebuilt
+/// on Wayland would otherwise find the key busy until the request timed out.
+pub fn cancel_waiting() {
+    keys().cancel();
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn create_here(cx: Context, req: CreateReq) -> Result<CreateOut, KeyError> {
+    hid::create(keys(), hid::HidToken::open()?, cx.emit, req)
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn get_here(cx: Context, req: GetReq) -> Result<GetOut, KeyError> {
+    hid::get(keys(), hid::HidToken::open()?, cx.emit, req)
+}
+
+#[cfg(windows)]
+fn create_here(cx: Context, req: CreateReq) -> Result<CreateOut, KeyError> {
+    self::windows::create(keys(), cx.window, req)
+}
+
+#[cfg(windows)]
+fn get_here(cx: Context, req: GetReq) -> Result<GetOut, KeyError> {
+    self::windows::get(keys(), cx.window, req)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+fn create_here(_cx: Context, _req: CreateReq) -> Result<CreateOut, KeyError> {
+    Err(unsupported())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+fn get_here(_cx: Context, _req: GetReq) -> Result<GetOut, KeyError> {
+    Err(unsupported())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn unsupported() -> KeyError {
+    KeyError::new(
+        "NotSupported",
+        "Security keys are not supported on this system yet.",
+    )
+}
+
+/// Base64 of a secret, wiping the bytes it came from.
+#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+fn encode_secret(mut secret: Vec<u8>) -> String {
+    let encoded = B64.encode(&secret);
+    secret.zeroize();
+    encoded
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_ceremony_is_busy() {
+        let keys = SecurityKeys::default();
+        let _first = keys
+            .begin(Box::new(|| {}))
+            .expect("the first ceremony starts");
+        let second = keys.begin(Box::new(|| {}));
+        assert_eq!(second.err().map(|e| e.code), Some("Busy"));
+    }
+
+    #[test]
+    fn a_finished_ceremony_frees_the_key_for_the_next() {
+        let keys = SecurityKeys::default();
+        drop(keys.begin(Box::new(|| {})).unwrap());
+        assert!(keys.begin(Box::new(|| {})).is_ok());
+    }
+
+    #[test]
+    fn cancel_runs_the_ceremonys_canceller() {
+        let keys = SecurityKeys::default();
+        let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = cancelled.clone();
+        let _guard = keys
+            .begin(Box::new(move || {
+                flag.store(true, std::sync::atomic::Ordering::SeqCst)
+            }))
+            .unwrap();
+        keys.cancel();
+        assert!(cancelled.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[test]
+    fn statuses_reach_the_ui_in_the_shape_it_reads() {
+        let json = |s: Status| serde_json::to_value(s).unwrap();
+        assert_eq!(
+            json(Status::Insert),
+            serde_json::json!({ "state": "insert" })
+        );
+        assert_eq!(json(Status::Touch), serde_json::json!({ "state": "touch" }));
+        assert_eq!(
+            json(Status::Choose),
+            serde_json::json!({ "state": "choose" })
+        );
+        assert_eq!(json(Status::Done), serde_json::json!({ "state": "done" }));
+    }
+
+    #[test]
+    fn a_wrong_pin_says_how_many_tries_are_left() {
+        let json = |e: KeyError| serde_json::to_value(e).unwrap();
+        assert_eq!(
+            json(KeyError::wrong_pin(Some(7))),
+            serde_json::json!({ "code": "PinWrong", "message": "Wrong PIN.", "attemptsLeft": 7 })
+        );
+        assert!(json(not_allowed()).get("attemptsLeft").is_none());
+    }
+}

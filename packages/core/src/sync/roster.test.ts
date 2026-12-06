@@ -16,14 +16,17 @@ import {
 	isActiveDevice,
 	mayEnroll,
 	mergeRemoteRoster,
+	mergeRemoteRosterChange,
 	mergeRosters,
 	type RosterEntry,
 	RosterEntrySchema,
 	type RosterPayload,
+	retireRows,
 	revokeDevice,
 	sanitizeRemoteRoster,
 	signRosterEntry,
 	splitRemoteRoster,
+	staleSelves,
 	verifyRemoteRoster,
 } from "./roster";
 
@@ -388,6 +391,24 @@ describe("roster merge", () => {
 		// phone revoked at 300 > added at 150; laptop + tablet remain.
 		expect(ids(mergeRosters(a, b))).toEqual(["laptop", "tablet"]);
 	});
+
+	it("a peer's roster that brings nothing new is no change", () => {
+		const local = addDevice(addDevice(emptyRoster(), device("laptop", 100)), device("phone", 150));
+		expect(mergeRemoteRosterChange(local, local)).toBeNull();
+		expect(
+			mergeRemoteRosterChange(local, addDevice(emptyRoster(), device("phone", 150))),
+		).toBeNull();
+		expect(mergeRemoteRosterChange(local, emptyRoster())).toBeNull();
+	});
+
+	it("a peer's roster that adds or removes a device is the merged roster", () => {
+		const local = addDevice(emptyRoster(), device("laptop", 100));
+		const added = mergeRemoteRosterChange(local, addDevice(emptyRoster(), device("tablet", 120)));
+		expect(added && ids(added)).toEqual(["laptop", "tablet"]);
+		const removal = revokeDevice(emptyRoster(), "laptop", hlc(300, "x"));
+		const removed = mergeRemoteRosterChange(local, removal);
+		expect(removed && ids(removed)).toEqual([]);
+	});
 });
 
 describe("roster codec", () => {
@@ -725,5 +746,35 @@ describe("hasSignedEntry", () => {
 		expect(hasSignedEntry([...rosters, { devices: [entry("ME", "m")], revoked: [] }], "ME")).toBe(
 			true,
 		);
+	});
+});
+
+// Issue #283: a desktop or phone keeps one key for every vault, so one that left a group and joined
+// it again sat in the roster twice, both rows marked "This device".
+describe("this device's old rows", () => {
+	const phone = device("phone", 1);
+	const old = { ...device("laptop-old", 2), publicKey: "pk-laptop" };
+	const current = { ...device("laptop-new", 5), publicKey: "pk-laptop" };
+	const roster: RosterPayload = { devices: [phone, old, current], revoked: [] };
+	const me = { id: "laptop-new", publicKey: "pk-laptop" };
+
+	it("are the rows holding its key under another id", () => {
+		expect(staleSelves(roster, me).map((d) => d.id)).toEqual(["laptop-old"]);
+	});
+
+	it("are none while the roster doesn't hold it under its own id", () => {
+		expect(staleSelves({ devices: [phone, old], revoked: [] }, me)).toEqual([]);
+		expect(staleSelves(roster, { id: "laptop-new", publicKey: "pk-other" })).toEqual([]);
+	});
+
+	it("leave out an id another of its vaults uses", () => {
+		expect(staleSelves(roster, me, new Set(["laptop-old"]))).toEqual([]);
+	});
+
+	it("go by id alone, so the key and the row using it stay", () => {
+		const retired = retireRows(roster, ["laptop-old"], () => hlc(9, "laptop-new"));
+		expect(ids(retired)).toEqual(["laptop-new", "phone"]);
+		expect(retired.revokedKeys).toBeUndefined();
+		expect(retired.revoked).toEqual([{ id: "laptop-old", hlc: hlc(9, "laptop-new") }]);
 	});
 });

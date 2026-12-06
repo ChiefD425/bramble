@@ -1,10 +1,12 @@
 Novidades desta versão:
 
-- O Tamanho do texto em Configurações → Geral aumenta ou diminui o texto do Bramble, e o Bramble agora segue as configurações de tamanho do texto, contraste e redução de movimento do seu dispositivo.
-- Troque de cofre pelo menu no topo, dê uma cor a cada cofre e mova ou copie itens para outro cofre.
-- Agora as notas podem ser formatadas, com uma barra de ferramentas e uma pré-visualização.
-- O Bramble agora remove detalhes ocultos, como o local onde uma foto foi tirada, das fotos e documentos que você anexa. Desative com Remover metadados em Configurações → Segurança.
-- Se você perder um dispositivo, Rotacionar segredo em Configurações → Segurança muda a chave do seu cofre, para que o dispositivo perdido não consiga abrir nada que você salvar depois.
-- Atualizações de segurança nas bibliotecas usadas pelo aplicativo.
+- Arquivar um item a partir do menu ⋮ na lista, com Desfazer. Restaurá-lo da mesma forma a partir dos itens arquivados.
+- Exibir uma senha em tamanho grande, para lê-la em uma tela enquanto é digitada em outra.
+- Copiar ou compartilhar um código de emparelhamento não bloqueia mais o Bramble nem cancela o convite, e um dispositivo que entrar novamente substitui o item antigo em vez de aparecer duas vezes.
+- Dispositivos que não conseguem se conectar diretamente agora sincronizam por meio do relay em vez de tentar novamente sem parar.
+- Importações do 1Password 7 e versões anteriores não param mais em uma data que não conseguem ler.
+- Aliases de e-mail com domínio personalizado podem receber o nome do site, e o SimpleLogin mantém o estilo do alias depois de escolher um domínio.
+- Ao preencher uma senha, os logins do próprio subdomínio da página são listados primeiro.
+- Diversas melhorias na interface.
 
-Não é necessário criar conta, e tudo o que sai do seu dispositivo é criptografado de ponta a ponta.
+Nenhuma conta é necessária, e tudo o que sai do seu dispositivo é criptografado de ponta a ponta.

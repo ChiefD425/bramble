@@ -1,10 +1,12 @@
 Novedades de esta versión:
 
-- El tamaño del texto en Configuración → General hace el texto de Bramble más grande o más pequeño, y Bramble ahora sigue las preferencias de tamaño del texto, contraste y reducción de movimiento de su dispositivo.
-- Cambie de bóveda desde el menú de la parte superior, asigne un color a cada bóveda y mueva o copie entradas a otra bóveda.
-- Las notas ahora se pueden formatear, con una barra de herramientas y una vista previa.
-- Bramble ahora elimina detalles ocultos, como dónde se tomó una foto, de las fotos y documentos que adjunte. Desactívelo con Limpiar metadatos en Configuración → Seguridad.
-- Si pierde un dispositivo, Rotar secreto en Configuración → Seguridad cambia la clave de su bóveda, de modo que el dispositivo perdido no pueda abrir nada de lo que guarde después.
-- Actualizaciones de seguridad en las bibliotecas en las que se basa la aplicación.
+- Archivar un elemento desde su menú ⋮ en la lista, con opción de deshacer. Restaurarlo de la misma forma desde sus elementos archivados.
+- Mostrar una contraseña en tamaño grande para leerla en una pantalla mientras se escribe en otra.
+- Copiar o compartir un código de emparejamiento ya no bloquea Bramble ni cancela la invitación, y un dispositivo que se une de nuevo reemplaza su entrada anterior en lugar de aparecer dos veces.
+- Los dispositivos que no pueden conectarse directamente entre sí ahora se sincronizan a través del servidor de retransmisión en lugar de reintentar indefinidamente.
+- Las importaciones desde 1Password 7 y versiones anteriores ya no se detienen ante una fecha que no pueden interpretar.
+- Los alias de correo electrónico con dominio personalizado pueden llevar el nombre del sitio, y SimpleLogin mantiene el estilo de sus alias una vez que elija un dominio.
+- Al rellenar una contraseña, los inicios de sesión del subdominio propio de la página se muestran primero.
+- Varias mejoras de la interfaz.
 
-No se necesita ninguna cuenta y todo lo que sale del dispositivo está cifrado de extremo a extremo.
+No necesita cuenta y todo lo que sale de su dispositivo está cifrado de extremo a extremo.

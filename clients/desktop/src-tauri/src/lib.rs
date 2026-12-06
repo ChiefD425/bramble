@@ -33,6 +33,7 @@ mod otpauth;
 mod pairing;
 mod screen_capture;
 mod secure_store;
+mod security_key;
 mod socket;
 // Shared with the proxy binary through `#[path]` rather than linked, so the app only uses
 // SOCKET_NAME from it and the rest is live over there.
@@ -48,6 +49,7 @@ mod totp;
 mod update_log;
 #[cfg(desktop)]
 mod updates;
+mod window_bounds;
 
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_global_shortcut::ShortcutState;
@@ -62,7 +64,13 @@ use tauri_plugin_log::{Target, TargetKind};
 /// it. AppImage runs set `APPIMAGE` in the environment and nothing else does, which is the only
 /// signal available at runtime; macOS and Windows always own their own bundle.
 /// See docs/release-signing.md, "The updater has to stand down".
+///
+/// A debug build never does: it is a bare binary in `target/debug`, which the updater would take
+/// for the app bundle and install the release over, deleting the build.
 pub(crate) fn can_self_update() -> bool {
+    if cfg!(debug_assertions) {
+        return false;
+    }
     !cfg!(target_os = "linux") || std::env::var_os("APPIMAGE").is_some()
 }
 
@@ -93,6 +101,7 @@ fn quit_app(app: tauri::AppHandle) {
 #[tauri::command]
 fn hide_to_tray(app: tauri::AppHandle) {
     ssh_agent::cancel_waiting();
+    security_key::cancel_waiting();
     lifetime::hide_main(&app);
 }
 
@@ -158,6 +167,7 @@ pub fn run() {
             // mapped after the fact came up with a titlebar that was drawn but dead — the X did
             // nothing and produced no CloseRequested at all. A brief flash on autostart is the
             // cheaper of the two.
+            lifetime::build_main(app.handle())?;
             if autostart::launched_hidden() {
                 lifetime::hide_main(app.handle());
             }
@@ -173,6 +183,8 @@ pub fn run() {
                     } else {
                         log::LevelFilter::Info
                     })
+                    // authenticator-rs logs PIN-token bytes at Debug; never let them reach a log.
+                    .level_for("authenticator", log::LevelFilter::Info)
                     .targets([
                         Target::new(TargetKind::Stdout),
                         Target::new(TargetKind::LogDir {
@@ -260,6 +272,7 @@ pub fn run() {
             WindowEvent::CloseRequested { api, .. } if window.label() == lifetime::MAIN => {
                 let app = window.app_handle().clone();
                 ssh_agent::cancel_waiting();
+                security_key::cancel_waiting();
                 // Logged because "the close button does nothing" is otherwise unfalsifiable from
                 // the outside: these lines distinguish an event that never arrived from a close
                 // that did not take.
@@ -344,6 +357,11 @@ pub fn run() {
             crypto::crypto_verify_password_slot,
             crypto::crypto_wrap_vek_webauthn,
             crypto::crypto_unwrap_vek_webauthn,
+            security_key::security_key_support,
+            security_key::security_key_present,
+            security_key::security_key_create,
+            security_key::security_key_get,
+            security_key::security_key_cancel,
             crypto::crypto_verify_webauthn_slot,
             crypto::crypto_encrypt_entry,
             crypto::crypto_decrypt_entry,
@@ -496,9 +514,26 @@ pub fn run() {
             RunEvent::ExitRequested {
                 code: None, api, ..
             } => api.prevent_exit(),
-            RunEvent::ExitRequested { .. } => {}
+            // A quit takes the window without a close, so this is where its bounds are kept. Exit
+            // too: Cmd-Q is AppKit's own terminate, which skips ExitRequested.
+            RunEvent::ExitRequested { .. } | RunEvent::Exit => {
+                if let Some(window) = app.get_webview_window(lifetime::MAIN) {
+                    window_bounds::save(&window);
+                }
+            }
             _ => {
                 let _ = app;
             }
         });
+}
+
+#[cfg(test)]
+mod self_update_tests {
+    /// A debug build is a bare binary in `target/debug`, not an app bundle. The updater took that
+    /// folder for one and installed the release over it, deleting the build (2026-12-05).
+    #[test]
+    #[cfg(debug_assertions)]
+    fn a_debug_build_never_replaces_itself() {
+        assert!(!super::can_self_update());
+    }
 }

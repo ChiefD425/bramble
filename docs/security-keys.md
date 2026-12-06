@@ -121,8 +121,11 @@ is supported behaviour on both engines, not a trick: Chrome M122+ and Firefox 15
 extension claim an rpID that a domain in its `host_permissions` could claim.
 
 **Security keys deliberately did not move.** They keep Chromium's implicit extension-id rpID,
-because changing it would invalidate every already-registered key and wins nothing: Firefox has
-no PRF for external keys, so there is no roaming to gain. `rpIdFor()` holds that rule.
+because changing it would invalidate every already-registered key and wins nothing: slots never
+travel between devices or browsers, so there is no roaming to gain. `rpIdFor()` holds that rule.
+(This used to say Firefox has no PRF for external keys. That was never measured and is wrong:
+Firefox 135+ has it on Linux and Windows, and Firefox 152+ on macOS 26.4+. Measured on a YubiKey
+2026-12-05; see [security-keys-desktop-firefox.md](security-keys-desktop-firefox.md).)
 
 The cost is that a vault can hold slots under two rpIDs, and the vault file does not record
 which is which. Unlock therefore tries both, ordered by what this device knows it registered
@@ -172,8 +175,16 @@ The ceremony has to happen in a window.
 So on Firefox the button hands the ceremony to the **detached window** rather than running it:
 `useWebauthnHandoff` (gated on `webauthnNeedsWindow` in `flags.ts`) sends the intent through the
 existing pop-out handoff, and the detached window resumes it on mount. Chromium's popup survives
-the dialog - measured on a device - and deliberately keeps running in place, since sending those
-users to a second window would be a regression.
+the dialog on macOS - measured on a device - and deliberately keeps running in place there, since
+sending those users to a second window would be a regression.
+
+On Linux it does not. Chrome on NixOS (Wayland) closed the popup after a YubiKey's PIN and touch
+prompts, so the key never registered and nothing said why, while the detached window completed the
+same registration (#281). A probe of the real toolbar popup under X11 and nested Wayland kept it
+open with a ceremony pending, so the failure needs a real key and a real desktop to show. Linux
+has no platform authenticator for
+Chromium, so only security keys are affected, and Chromium on Linux now hands off too. The target
+can't tell Linux from macOS, so `useWebauthnHandoff` reads the user agent for it.
 
 The resume waits for the screen to be ready rather than firing on mount. `finishWebauthnUnlock`
 records the active vault before unwrapping, and the vault registry loads asynchronously, so a
@@ -219,11 +230,14 @@ same list, same revoke path. Add asks which one, and that is forced rather than 
 preference, since the two need incompatible `residentKey` values and the ceremony is
 chosen before the OS dialog opens.
 
-Gating is two capabilities, deliberately:
+Gating is three capabilities (`flags.ts`), deliberately:
 
-- `webauthnUnlock` (chromium + firefox) gates the section and the unlock-screen button.
-- `securityKeys` (chromium only) decides whether Add offers **Security key**. Firefox
-  shows the section with only the device option.
+- `platformKeys` (chromium + firefox) decides whether Add offers **This device**.
+- `securityKeys` (chromium + firefox + desktop) decides whether it offers **Security key**.
+  The section and the unlock-screen button show wherever either is on (`useWebauthnUnlock`).
+  On desktop, with security keys only, the section is called **Security keys** and the PIN is
+  typed into Bramble itself; see [security-keys-desktop-firefox.md](security-keys-desktop-firefox.md).
+- `keyOnlyUnlock` (chromium + firefox) decides whether the master password can be turned off.
 
 Rows report where a key works, from the `synced` flag the ceremony measured, not from the
 OS: "all your devices" for an Apple Passwords credential, "this device only" for Windows

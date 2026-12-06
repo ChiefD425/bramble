@@ -1,3 +1,5 @@
+import type { IdentitySection } from "./identity-detect";
+
 export interface LoginFields {
 	username: HTMLInputElement | null;
 	password: HTMLInputElement | null;
@@ -377,8 +379,8 @@ export interface PageScan {
 	inputs: HTMLInputElement[];
 	/** The subset that is neither readonly nor disabled: what most rungs target. */
 	editable: HTMLInputElement[];
-	/** labelText(el), computed at most once per element per scan. */
-	label(el: HTMLInputElement): string;
+	/** labelText(el), computed at most once per element per scan, from one label index per root. */
+	label(el: FormField): string;
 	/** Whether `el` is on screen (CSS only), computed at most once per element per scan. */
 	shown(el: HTMLInputElement): boolean;
 	/**
@@ -390,7 +392,12 @@ export interface PageScan {
 	 * that selector work tracks the number of fields rather than the size of the page.
 	 */
 	selects(): HTMLSelectElement[];
+	/** Every editable `<textarea>`, collected on first ask, for the identity street. */
+	textareas(): HTMLTextAreaElement[];
 }
+
+/** The form controls detection reads. */
+export type FormField = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 /** Inputs from `list` matching `selector`, order preserved. */
 function pick(list: HTMLInputElement[], selector: string): HTMLInputElement[] {
@@ -423,14 +430,29 @@ function shownFirst(scan: PageScan, list: HTMLInputElement[]): HTMLInputElement[
 	return hidden.length === 0 ? list : [...shown, ...hidden];
 }
 
-/** Collect the tree's inputs once, for the detectors to filter. Internal: the detectors build their
- * own, so nothing outside this module holds a scan that could go stale or belong to another doc. */
-function createScan(root: ParentNode = document): PageScan {
+/** Collect the tree's inputs once, for the detectors to filter. Exported for the identity detector,
+ * which parsePageFields hands the same scan, and for tests; nothing should keep one past a parse. */
+export function createScan(root: ParentNode = document): PageScan {
 	const doc = ((root as Node).ownerDocument ?? (root as Document)) as Document;
 	const inputs = deepQueryAll<HTMLInputElement>("input", root);
-	const labels = new Map<HTMLInputElement, string>();
+	const labels = new Map<FormField, string>();
+	const labelIndex = new Map<Document | ShadowRoot, Map<string, HTMLLabelElement[]>>();
 	const visible = new Map<HTMLInputElement, boolean>();
 	let selects: HTMLSelectElement[] | null = null;
+	let textareas: HTMLTextAreaElement[] | null = null;
+	/** Every label[for] in `root`, by the id it names, in document order: one query per root. */
+	const labelsFor = (tree: Document | ShadowRoot) => {
+		let index = labelIndex.get(tree);
+		if (!index) {
+			index = new Map();
+			for (const lbl of tree.querySelectorAll<HTMLLabelElement>("label[for]")) {
+				const id = lbl.getAttribute("for") ?? "";
+				index.set(id, [...(index.get(id) ?? []), lbl]);
+			}
+			labelIndex.set(tree, index);
+		}
+		return index;
+	};
 	return {
 		doc,
 		inputs,
@@ -441,10 +463,19 @@ function createScan(root: ParentNode = document): PageScan {
 			}
 			return selects;
 		},
+		textareas() {
+			if (textareas === null) {
+				textareas = deepQueryAll<HTMLTextAreaElement>(
+					"textarea:not([disabled]):not([readonly])",
+					root,
+				);
+			}
+			return textareas;
+		},
 		label(el) {
 			let text = labels.get(el);
 			if (text === undefined) {
-				text = labelText(el, doc);
+				text = labelText(el, doc, labelsFor);
 				labels.set(el, text);
 			}
 			return text;
@@ -480,12 +511,15 @@ export function attrHint(el: HTMLInputElement): string {
  * they work inside a shadow root.
  */
 export function labelText(
-	el: HTMLInputElement | HTMLSelectElement,
+	el: FormField,
 	doc: Document = document,
+	labelsFor?: (root: Document | ShadowRoot) => Map<string, HTMLLabelElement[]>,
 ): string {
 	const parts: string[] = [];
 	const root = el.getRootNode() as Document | ShadowRoot;
-	if (el.id) {
+	if (el.id && labelsFor) {
+		for (const lbl of labelsFor(root).get(el.id) ?? []) parts.push(lbl.textContent ?? "");
+	} else if (el.id) {
 		const sel = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(el.id) : el.id;
 		try {
 			for (const lbl of root.querySelectorAll<HTMLLabelElement>(`label[for="${sel}"]`)) {
@@ -1071,7 +1105,7 @@ function parentAcrossShadow(el: Element): Element | null {
  * panel hides the box, never the field - and an element's own computed display stays whatever
  * it was declared as inside a display:none subtree.
  */
-function isVisibleCss(el: Element): boolean {
+export function isVisibleCss(el: Element): boolean {
 	if (typeof el.checkVisibility === "function") {
 		return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
 	}
@@ -1088,6 +1122,20 @@ function isVisibleCss(el: Element): boolean {
 }
 
 /** True if `el` is large enough and not hidden via display/visibility/opacity. */
+/**
+ * True if the element is parked outside the document, the `left:-9999px` idiom for hiding a field
+ * from sight while keeping it in the form. `isRendered` can't see this: the box has real dimensions
+ * and is neither `display:none` nor transparent. Compared in DOCUMENT coordinates, so a field
+ * merely scrolled out of view (whose viewport rect is also negative) still counts as on-screen.
+ */
+export function isOffscreen(el: Element): boolean {
+	const rect = el.getBoundingClientRect();
+	const view = el.ownerDocument?.defaultView;
+	const x = rect.left + (view?.scrollX ?? 0);
+	const y = rect.top + (view?.scrollY ?? 0);
+	return x + rect.width <= 0 || y + rect.height <= 0;
+}
+
 export function isRendered(el: Element): boolean {
 	const rect = el.getBoundingClientRect();
 	if (rect.width < 10 || rect.height < 10) return false;
@@ -1187,24 +1235,31 @@ export function matchesField(el: HTMLInputElement, m: FieldMatcher): boolean {
 	return false;
 }
 
-/** The page's fillable fields, parsed once: login, card, and one-time-code inputs. */
+/** The page's fillable fields, parsed once: login, card, one-time-code inputs and identity sections. */
 export interface PageFieldModel {
 	login: LoginFields;
 	card: CardFields;
 	otp: HTMLInputElement[];
+	identity: IdentitySection[];
 }
+
+/** The identity pass, handed in by its caller (field-model.ts) so this module doesn't import it. */
+export type IdentityPass = (
+	scan: PageScan,
+	model: Omit<PageFieldModel, "identity">,
+) => IdentitySection[];
 
 /**
  * Parse the page's fillable fields in a single pass. The content cluster reads
  * this model (cached in field-model.ts) instead of each call site re-scanning
  * the DOM. The card scan is shared with the OTP detection.
  */
-export function parsePageFields(doc: Document = document): PageFieldModel {
+export function parsePageFields(doc: Document = document, identity?: IdentityPass): PageFieldModel {
 	const scan = createScan(doc);
 	const card = detectCardFields(doc, scan);
 	const login = detectLoginFields(doc, scan);
 	const otp = otpInputs(doc, card, scan);
-	return { login, card, otp };
+	return { login, card, otp, identity: identity ? identity(scan, { login, card, otp }) : [] };
 }
 
 /**
@@ -1212,19 +1267,63 @@ export function parsePageFields(doc: Document = document): PageFieldModel {
  * Login wins over card except for CVV-as-password (e.g. BMO's login id is a
  * debit card number, which login must still claim).
  */
+/** The identity section `el` is in, or null. */
+export function sectionOf(model: PageFieldModel, el: Element): IdentitySection | null {
+	return model.identity.find((section) => section.fields.some((f) => f.el === el)) ?? null;
+}
+
+export interface KindOptions {
+	/** The person has an identity to offer. Without one, no field is identity's. */
+	identities?: boolean;
+	/** Whether a field's form creates an account: signup-detect's isOnAccountCreationForm, handed
+	 *  in because that module imports this one. */
+	createsAccount?: (el: HTMLInputElement) => boolean;
+}
+
 export function kindOf(
 	model: PageFieldModel,
 	el: EventTarget | null,
-): "login" | "card" | "otp" | null {
+): "login" | "card" | "otp" | null;
+export function kindOf(
+	model: PageFieldModel,
+	el: EventTarget | null,
+	opts: KindOptions,
+): "login" | "card" | "otp" | "identity" | null;
+export function kindOf(
+	model: PageFieldModel,
+	el: EventTarget | null,
+	opts: KindOptions = {},
+): "login" | "card" | "otp" | "identity" | null {
 	if (!(el instanceof HTMLInputElement)) return null;
 	if (el.readOnly || el.disabled) return null;
 	const isCard = cardFieldsPresent(model.card) && isCardField(model.card, el);
 	if (isCard && el === model.card.cvv && el.type === "password") return "card";
-	if (el === model.login.username || el === model.login.password) return "login";
-	if (el.type === "password") return "login";
+	if (el === model.login.password || el.type === "password") return "login";
+	if (el === model.login.username) {
+		return opts.identities && usernameIsIdentity(model, el, opts) ? "identity" : "login";
+	}
 	if (isCard) return "card";
 	if (model.otp.includes(el)) return "otp";
+	if (opts.identities && sectionOf(model, el)) return "identity";
 	return null;
+}
+
+/** A username box is identity's when it sits in an identity section and its form has no password
+ *  (a guest checkout's email), or the form creates an account and the box is the email. */
+function usernameIsIdentity(
+	model: PageFieldModel,
+	el: HTMLInputElement,
+	opts: KindOptions,
+): boolean {
+	const section = sectionOf(model, el);
+	if (!section) return false;
+	const scope = closestAcrossShadow(el, "form") ?? el.ownerDocument;
+	const passwords = deepQueryAll<HTMLInputElement>('input[type="password"]', scope).filter(
+		isVisibleCss,
+	);
+	if (passwords.length === 0) return true;
+	const isEmail = section.fields.some((f) => f.el === el && f.slot === "email");
+	return isEmail && opts.createsAccount?.(el) === true;
 }
 
 /** True if `el` is any autofill candidate in the parsed model. */

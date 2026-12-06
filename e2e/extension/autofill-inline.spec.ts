@@ -3,7 +3,9 @@ import { markMetrics } from "../../clients/extension/src/content/mark";
 import { expect, test } from "./fixtures";
 import {
 	createVault,
+	drawnMarks,
 	markCenter,
+	markOn,
 	openPopup,
 	seedExampleCard,
 	seedExampleLogin,
@@ -13,7 +15,7 @@ import {
 // The quiet default: a mark in the field and a compact menu only when the mark is clicked. The
 // mark lives in a closed shadow root, so the
 // assertions here are about what the user can do (Enter completes, the click opens the panel) and
-// about the frame's own skin, not about reading the shadow's text.
+// about the frame's own look, not about reading the shadow's text.
 
 const SQUARE_LOGIN = `<!doctype html><html><head><title>login</title><style>
 	body { margin: 40px; background: #eef0f3; }
@@ -139,26 +141,21 @@ function pickerFrame(page: Page): Frame | undefined {
 	return page.frames().find((f) => f.url().includes("autofill-ui.html"));
 }
 
-/** The mark's host is in page light DOM; its shadow root is closed, as designed. */
+/** Every mark host on the page, drawn or not. They are in page light DOM; their shadow roots are
+ *  closed, as designed. */
 function markHost(page: Page) {
 	return page.locator('div[id^="bmk-"]');
 }
 
 /** Click the leaf inside the field: the host is pointer-events:none, the button is not. */
 async function clickMark(page: Page): Promise<void> {
-	const field = page.locator("#user");
-	const box = await field.boundingBox();
-	expect(box).not.toBeNull();
-	const at = markCenter(box!);
+	const at = await markCenter(page.locator("#user"));
 	await page.mouse.click(at.x, at.y);
 }
 
 /** Click the mark inside an arbitrary field (the password field after a fill, for example). */
 async function clickMarkIn(page: Page, selector: string): Promise<void> {
-	const field = page.locator(selector);
-	const box = await field.boundingBox();
-	expect(box).not.toBeNull();
-	const at = markCenter(box!);
+	const at = await markCenter(page.locator(selector));
 	await page.mouse.click(at.x, at.y);
 }
 
@@ -171,10 +168,10 @@ async function clickMarkAt(page: Page, selector: string): Promise<void> {
 	const start = { x: rtl ? size.width - 3 : 3, y: size.height / 2 };
 	await field.click({ position: start });
 	await field.hover({ position: start });
-	await expect(markHost(page)).toHaveCount(1, { timeout: 10_000 });
+	const mark = await markOn(field);
 	const box = await field.boundingBox();
 	expect(box).not.toBeNull();
-	const inset = await markHost(page).evaluate((el) =>
+	const inset = await mark.evaluate((el) =>
 		Number.parseFloat(getComputedStyle(el).getPropertyValue("--mark-inset")),
 	);
 	const half = markMetrics(box!.height).button / 2;
@@ -227,7 +224,32 @@ async function fillShortcut(context: import("@playwright/test").BrowserContext) 
 	});
 }
 
-test("quiet mode: Tab keeps its native focus move, and the menu borrows the field's skin", async ({
+// The menu's own look in a light-scheme browser, whatever the field it opened from looks like.
+const BRAMBLE_LOOK = {
+	radius: "8px",
+	surface: "rgb(255, 255, 255)",
+	systemFont: true,
+	avatarInk: "rgb(255, 255, 255)",
+	avatarHue: true,
+};
+
+async function menuLook(frame: Frame): Promise<typeof BRAMBLE_LOOK> {
+	return frame.evaluate(() => {
+		const list = getComputedStyle(document.querySelector(".tp-list")!);
+		const avatar = document.querySelector(".tp-item .tp-avatar")!;
+		return {
+			radius: list.borderTopLeftRadius,
+			surface: list.backgroundColor,
+			systemFont: list.fontFamily.startsWith("system-ui"),
+			avatarInk: getComputedStyle(avatar).color,
+			avatarHue:
+				/\btp-hue-[0-8]\b/.test(avatar.className) &&
+				getComputedStyle(avatar).backgroundColor !== "rgba(0, 0, 0, 0)",
+		};
+	});
+}
+
+test("quiet mode: Tab keeps its native focus move, and the menu keeps Bramble's own look", async ({
 	context,
 	extensionId,
 }) => {
@@ -240,12 +262,12 @@ test("quiet mode: Tab keeps its native focus move, and the menu borrows the fiel
 	const page = await context.newPage();
 	await serve(page, SQUARE_LOGIN);
 	await page.goto("https://example.com/");
+	// Both fields wear a mark as soon as the page is answered, before the user is in either.
+	await expect(drawnMarks(page)).toHaveCount(2);
 	await page.locator("#user").click();
 
-	// The mark exists and is parked exactly over the field.
-	await expect(markHost(page)).toHaveCount(1);
-	// The one-time introduction was shown on this first meeting and reported back, so it will not
-	// follow the user to every site.
+	// The one-time introduction was shown when the user came into the field and reported back, so
+	// it will not follow the user to every site.
 	await expect
 		.poll(() =>
 			popup.evaluate(() =>
@@ -255,8 +277,9 @@ test("quiet mode: Tab keeps its native focus move, and the menu borrows the fiel
 			),
 		)
 		.toBe(true);
+	// The mark is parked exactly over the field.
 	const fieldBox = await page.locator("#user").boundingBox();
-	const markBox = await markHost(page).boundingBox();
+	const markBox = await (await markOn(page.locator("#user"))).boundingBox();
 	expect(markBox).not.toBeNull();
 	expect(markBox!.x).toBeCloseTo(fieldBox!.x, 0);
 	expect(markBox!.width).toBeCloseTo(fieldBox!.width, 0);
@@ -291,15 +314,9 @@ test("quiet mode: Tab keeps its native focus move, and the menu borrows the fiel
 	expect(menuBox).not.toBeNull();
 	expect(menuBox!.width).toBeCloseTo(fieldBox!.width, 0);
 
-	// The skin is the field's: square corners and the page's serif font, not the old 16px card.
-	const skin = await frame.evaluate(() => {
-		const list = document.querySelector<HTMLElement>(".tp-list")!;
-		const cs = getComputedStyle(list);
-		return { radius: cs.borderTopLeftRadius, font: cs.fontFamily, surface: cs.backgroundColor };
-	});
-	expect(skin.radius).toBe("0px");
-	expect(skin.font).toContain("Georgia");
-	expect(skin.surface).toBe("rgb(255, 255, 255)");
+	// Bramble's own card, not the square serif field it opened from: 8px corners, the system font,
+	// and the entry's own avatar colour with white initials.
+	expect(await menuLook(frame)).toEqual(BRAMBLE_LOOK);
 
 	await waitOutPickerClickGuard(page);
 	await frame.locator("[data-entry-id]").click();
@@ -367,7 +384,7 @@ test("Enter on an empty field submits without filling", async ({ context, extens
 	await page.locator("#user").click();
 	// The mark is up, but an empty field draws nothing: a page that focuses its own username
 	// field on load must not let a stray Enter fill the account.
-	await expect(markHost(page)).toHaveCount(1);
+	await markOn(page.locator("#user"));
 	await expect(page.locator("#user")).toHaveValue("");
 	await page.keyboard.press("Enter");
 	await expect
@@ -378,7 +395,7 @@ test("Enter on an empty field submits without filling", async ({ context, extens
 	await expect(page.locator("#pass")).toHaveValue("");
 });
 
-test("the compact menu follows a rounded field", async ({ context, extensionId }) => {
+test("a rounded, tinted field leaves the menu's look alone", async ({ context, extensionId }) => {
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
@@ -395,13 +412,56 @@ test("the compact menu follows a rounded field", async ({ context, extensionId }
 	}).toPass({ timeout: 20_000 });
 	const frame = pickerFrame(page)!;
 	await expect(frame.locator(".tp-item-compact")).toHaveCount(1, { timeout: 10_000 });
-	const skin = await frame.evaluate(() => {
-		const list = document.querySelector<HTMLElement>(".tp-list")!;
-		const cs = getComputedStyle(list);
-		return { radius: cs.borderTopLeftRadius, surface: cs.backgroundColor };
+	expect(await menuLook(frame)).toEqual(BRAMBLE_LOOK);
+});
+
+test("the menu draws in the vault's palette and the Theme setting, and follows a change", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+	await popup.getByRole("button", { name: "Settings", exact: true }).click();
+	await popup.getByLabel("Mode", { exact: true }).selectOption("dark");
+	await popup.getByLabel("Colors", { exact: true }).selectOption("catppuccin-mocha");
+
+	const page = await context.newPage();
+	await serve(page, SQUARE_LOGIN);
+	await page.goto("https://example.com/");
+	await page.locator("#user").click();
+	await clickMark(page);
+	await expect.poll(() => pickerFrame(page), { timeout: 20_000 }).toBeDefined();
+	const frame = pickerFrame(page)!;
+	await expect(frame.locator(".tp-item")).toHaveCount(1, { timeout: 10_000 });
+	const colors = () =>
+		frame.evaluate(() => {
+			const list = document.querySelector(".tp-list")!;
+			const cs = getComputedStyle(list);
+			return {
+				dark: list.classList.contains("tp-dark"),
+				surface: cs.backgroundColor,
+				ink: getComputedStyle(list.querySelector(".tp-name")!).color,
+			};
+		});
+	// Mocha's card and text, dark, though the browser is light.
+	expect(await colors()).toEqual({
+		dark: true,
+		surface: "rgb(49, 50, 68)",
+		ink: "rgb(205, 214, 244)",
 	});
-	expect(skin.radius).toBe("12px");
-	expect(skin.surface).toBe("rgb(252, 251, 253)");
+
+	// Light mode in Settings repaints the open menu in Mocha's light flavour (Latte).
+	await popup.getByLabel("Mode", { exact: true }).selectOption("light");
+	await expect
+		.poll(colors)
+		.toEqual({ dark: false, surface: "rgb(239, 241, 245)", ink: "rgb(76, 79, 105)" });
+
+	// Bramble's own colours again.
+	await popup.getByLabel("Colors", { exact: true }).selectOption("bramble");
+	await expect.poll(async () => (await colors()).surface).toBe("rgb(255, 255, 255)");
 });
 
 test("focus mode still opens the panel on focus; shortcut mode draws nothing", async ({
@@ -479,8 +539,8 @@ test("changing the click behaviour updates an open page without a reload", async
 		)
 		.toBe("none");
 	await page.bringToFront();
-	await page.locator("#user").click();
-	await expect(markHost(page)).toHaveCount(1);
+	// Both fields get their marks without a reload.
+	await expect(drawnMarks(page)).toHaveCount(2);
 });
 
 test("the dropdown rows setting switches the menu between comfortable and compact", async ({
@@ -539,8 +599,8 @@ test("comfortable rows stay two-line on a short field", async ({ context, extens
 	await openPopup(popup, extensionId);
 	await seedLogin(popup, "Bank of America - Dad", "dad@example.com", "s3cr3t-pw-01");
 	await setTrigger(popup, "icon");
-	// The fixture sets compact for icon mode; this spec is about the comfortable setting on a
-	// field shorter than the skin's old compact threshold.
+	// The fixture sets compact for icon mode; this spec is about the comfortable setting on a short
+	// field. Row density is the setting, never the field's height.
 	await popup.evaluate(() => chrome.storage.local.set({ "pref.autofillDensity": "comfortable" }));
 
 	const page = await context.newPage();
@@ -553,6 +613,7 @@ test("comfortable rows stay two-line on a short field", async ({ context, extens
 	const frame = pickerFrame(page)!;
 	await expect(frame.locator(".tp-item")).toHaveCount(1, { timeout: 10_000 });
 	await expect(frame.locator(".tp-item-compact")).toHaveCount(0);
+	expect(await menuLook(frame)).toEqual(BRAMBLE_LOOK);
 });
 
 test("the login last used on the site leads the next menu", async ({ context, extensionId }) => {
@@ -835,7 +896,7 @@ test("Alt+ArrowDown opens the menu from the field and Escape closes it", async (
 	await page.goto("https://example.com/");
 	const field = page.locator("#user");
 	await field.click();
-	await expect(markHost(page)).toHaveCount(1);
+	await markOn(field);
 
 	// The field advertises the list without entering the Tab order.
 	await expect(field).toHaveAttribute("aria-haspopup", "listbox");
@@ -890,8 +951,7 @@ test("the mark in a filled password field opens the menu", async ({ context, ext
 	await pickerFrame(page)!.locator(".tp-item-compact").first().click();
 	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01");
 
-	// Hover only: the mark follows the pointer, so clicking its spot on the password field
-	// should move the host there and open the menu for that field.
+	// The password field has a mark of its own: a click on it opens the menu for that field.
 	await clickMarkIn(page, "#pass");
 	await expect(async () => {
 		expect(pickerFrame(page)).toBeDefined();
@@ -914,7 +974,7 @@ test("the password field's mark reopens after a pick from that field", async ({
 	await serve(page, SQUARE_LOGIN);
 	await page.goto("https://example.com/");
 	await page.locator("#pass").click();
-	await expect(markHost(page)).toHaveCount(1);
+	await markOn(page.locator("#pass"));
 	await clickMarkIn(page, "#pass");
 	await expect(async () => {
 		expect(pickerFrame(page)).toBeDefined();
@@ -983,12 +1043,10 @@ test("clicking the password mark switches the open username menu", async ({
 	await expect(frame.locator(".tp-item-compact")).toHaveCount(1, { timeout: 10_000 });
 
 	// The menu covers the password field. A click on the row over the password mark must switch the
-	// menu to the password instead of picking the row. The row's open button keeps its own click, so
-	// aim at the mark's part right of it: the open button ends 14px inside the menu's edge.
+	// menu to the password instead of picking the row. The row's open button keeps its own click; the
+	// field's 44px end padding puts the mark left of it here.
 	await waitOutPickerClickGuard(page);
-	const pass = (await page.locator("#pass").boundingBox())!;
-	const { inset } = markMetrics(pass.height);
-	await page.mouse.click(pass.x + pass.width - inset - 4, pass.y + pass.height / 2);
+	await clickMarkIn(page, "#pass");
 	await expect
 		.poll(() =>
 			page.evaluate(() =>
@@ -1081,7 +1139,7 @@ test("a 200% zoom menu keeps the entry name readable", async ({ context, extensi
 	await serve(page, narrow);
 	await page.goto("https://example.com/");
 	await page.locator("#user").click();
-	await expect(markHost(page)).toHaveCount(1);
+	await markOn(page.locator("#user"));
 	await clickMark(page);
 	await expect(async () => {
 		expect(pickerFrame(page)).toBeDefined();
@@ -1128,7 +1186,7 @@ test("COEP fallback: shadow keyboard navigation", async ({ context, extensionId 
 	);
 	await page.goto("https://example.com/");
 	await page.locator("#user").click();
-	await expect(markHost(page)).toHaveCount(1);
+	await markOn(page.locator("#user"));
 	await clickMark(page);
 	await page.waitForTimeout(1500);
 	const shadow = await page.locator("#bramble-autofill-dropdown").count();
@@ -1163,7 +1221,7 @@ test("COEP fallback: a hidden shadow menu cannot be picked with the keyboard", a
 	);
 	await page.goto("https://example.com/");
 	await page.locator("#user").click();
-	await expect(markHost(page)).toHaveCount(1);
+	await markOn(page.locator("#user"));
 	await clickMark(page);
 	await page.waitForTimeout(1500);
 	expect(await page.locator("#bramble-autofill-dropdown").count()).toBe(1);
@@ -1190,7 +1248,7 @@ test("the username mark reopens after a pick from its menu", async ({ context, e
 	await serve(page, SQUARE_LOGIN);
 	await page.goto("https://example.com/");
 	await page.locator("#user").click();
-	await expect(markHost(page)).toHaveCount(1);
+	await markOn(page.locator("#user"));
 	await clickMark(page);
 	await expect(async () => {
 		expect(pickerFrame(page)).toBeDefined();
@@ -1327,7 +1385,7 @@ test("the mark shows on a short identifier-first field", async ({ context, exten
 	await page.goto("https://login.yahoo.com/");
 	await page.locator("#username").click();
 	// Yahoo's input is 17.5px tall inside a taller control. The mark must still draw.
-	await expect(markHost(page)).toBeVisible({ timeout: 10_000 });
+	await markOn(page.locator("#username"));
 
 	await clickMarkAt(page, "#username");
 	await expect.poll(() => pickerFrame(page), { timeout: 10_000 }).toBeDefined();
@@ -1362,7 +1420,7 @@ test("Enter submits on an identifier-first page", async ({ context, extensionId 
 	await serve(page, IDENTIFIER_FIRST);
 	await page.goto("https://example.com/");
 	await page.locator("#user").fill("al");
-	await expect(markHost(page)).toHaveCount(1, { timeout: 10_000 });
+	await markOn(page.locator("#user"));
 	await page.keyboard.press("Enter");
 
 	// Enter has no Bramble behavior here: it completes nothing and fills nothing, and the page's
@@ -1398,7 +1456,7 @@ test("the mark shows on a narrow field and overlaps the text", async ({ context,
 	await page.locator("#user").click({ position: { x: 3, y: 12 } });
 	// The field is 40px wide, under the old 88px floor. The mark overlaps the text instead of
 	// disappearing, and its inset keeps the button inside the field.
-	await expect(markHost(page)).toBeVisible({ timeout: 10_000 });
+	await markOn(page.locator("#user"));
 
 	await clickMarkAt(page, "#user");
 	await expect.poll(() => pickerFrame(page), { timeout: 10_000 }).toBeDefined();
@@ -1468,15 +1526,20 @@ test("the mark and menu align on a page that positions the body", async ({
 	await serve(page, OFFSET_BODY_LOGIN);
 	await page.goto("https://example.com/");
 	await page.locator("#user").click();
-	await expect(markHost(page)).toHaveCount(1, { timeout: 10_000 });
+	await expect(drawnMarks(page)).toHaveCount(2, { timeout: 10_000 });
 	const field = await page.locator("#user").boundingBox();
-	const mark = await markHost(page).boundingBox();
-	expect(mark).not.toBeNull();
 	expect(field).not.toBeNull();
+	const marks = await drawnMarks(page).evaluateAll((hosts) =>
+		hosts.map((host) => {
+			const box = host.getBoundingClientRect();
+			return { x: box.x, y: box.y };
+		}),
+	);
 	// The body is fixed at left 120px / top -37px. The hosts translate from the body's origin,
-	// so without the containing-block probe both would sit 120px right and 37px up.
-	expect(Math.abs(mark!.x - field!.x)).toBeLessThan(2);
-	expect(Math.abs(mark!.y - field!.y)).toBeLessThan(2);
+	// so without the containing-block probe they would sit 120px right and 37px up.
+	expect(
+		marks.some((mark) => Math.abs(mark.x - field!.x) < 2 && Math.abs(mark.y - field!.y) < 2),
+	).toBe(true);
 
 	await clickMarkAt(page, "#user");
 	await expect.poll(() => pickerFrame(page), { timeout: 10_000 }).toBeDefined();
@@ -1506,7 +1569,7 @@ test("the shipped default fills a login and a card with no stored trigger", asyn
 	await serve(page, SQUARE_LOGIN);
 	await page.goto("https://example.com/");
 	await page.locator("#user").click();
-	await expect(markHost(page)).toHaveCount(1);
+	await markOn(page.locator("#user"));
 	await expect
 		.poll(() =>
 			page.evaluate(
@@ -1532,7 +1595,7 @@ test("the shipped default fills a login and a card with no stored trigger", asyn
 	await serve(card, CARD_CHECKOUT);
 	await card.goto("https://example.com/");
 	await card.locator("#number").click();
-	await expect(markHost(card)).toHaveCount(1);
+	await markOn(card.locator("#number"));
 	await clickMarkIn(card, "#number");
 	await expect.poll(() => pickerFrame(card), { timeout: 10_000 }).toBeDefined();
 	const frame = pickerFrame(card)!;
@@ -1575,4 +1638,243 @@ test("an opaque pointer-events-none overlay cannot turn Enter into a password fi
 	// Enter has no Bramble behavior under the overlay: no completion, no fill, no secret.
 	await expect(page.locator("#user")).toHaveValue("al");
 	await expect(page.locator("#pass")).toHaveValue("");
+});
+
+const EYE = encodeURIComponent(
+	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="black"/></svg>',
+);
+
+/** A login whose username field draws an icon in its own background, `right 10px`, 20px wide. */
+const BACKGROUND_ICON_LOGIN = `<!doctype html><html><head><title>login</title><style>
+	body { margin: 40px; }
+	input {
+		display: block; width: 340px; height: 42px; box-sizing: border-box; margin-top: 12px;
+		padding: 0 11px; border: 1px solid rgb(185, 192, 201);
+	}
+	#user { background: #fff url("data:image/svg+xml,${EYE}") no-repeat right 10px center / 20px 20px; }
+</style></head><body>
+	<form>
+		<input id="user" name="username" type="text" autocomplete="username" />
+		<input id="pass" name="password" type="password" autocomplete="current-password" />
+	</form>
+</body></html>`;
+
+/** A login with a site control over the field's last 12px: it covers the edge of the mark's spot,
+ *  not its centre. */
+const EDGE_CONTROL_LOGIN = `<!doctype html><html><head><title>login</title><style>
+	body { margin: 40px; }
+	.wrap { position: relative; width: 340px; margin-top: 12px; }
+	input {
+		display: block; width: 100%; height: 42px; box-sizing: border-box;
+		padding: 0 11px; border: 1px solid rgb(185, 192, 201);
+	}
+	.flag { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 10px; height: 20px; background: #d33; }
+</style></head><body>
+	<form>
+		<div class="wrap"><input id="user" name="username" type="text" autocomplete="username" /><span class="flag"></span></div>
+		<div class="wrap"><input id="pass" name="password" type="password" autocomplete="current-password" /></div>
+	</form>
+</body></html>`;
+
+/** A login whose fields keep 43px clear at their end, as Apple's sign-in does. The username field
+ *  has an icon in it that ignores the pointer; the password field has nothing there. */
+const END_PADDING_LOGIN = `<!doctype html><html><head><title>login</title><style>
+	body { margin: 40px; }
+	.wrap { position: relative; width: 460px; margin-top: 12px; }
+	input {
+		display: block; width: 100%; height: 56px; box-sizing: border-box;
+		padding: 0 43px 0 15px; border: 1px solid rgb(134, 134, 139); border-radius: 12px;
+	}
+	.icon { position: absolute; right: 12px; top: 18px; width: 20px; height: 20px; pointer-events: none; }
+</style></head><body>
+	<form>
+		<div class="wrap"><input id="user" name="username" type="text" autocomplete="username" /><svg class="icon" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" /></svg></div>
+		<div class="wrap"><input id="pass" name="password" type="password" autocomplete="current-password" /></div>
+	</form>
+</body></html>`;
+
+/** The mark button's viewport box, from its host's inset and size. */
+async function markBox(page: Page, selector: string): Promise<{ left: number; right: number }> {
+	const field = (await page.locator(selector).boundingBox())!;
+	const { inset, size } = await (await markOn(page.locator(selector))).evaluate((el) => {
+		const cs = getComputedStyle(el);
+		return {
+			inset: Number.parseFloat(cs.getPropertyValue("--mark-inset")),
+			size: Number.parseFloat(cs.getPropertyValue("--mark-size")),
+		};
+	});
+	const right = field.x + field.width - inset;
+	return { left: right - size, right };
+}
+
+test("the mark clears an icon the field draws in its own background", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	const page = await context.newPage();
+	await serve(page, BACKGROUND_ICON_LOGIN);
+	await page.goto("https://example.com/");
+	await clickMarkAt(page, "#user");
+	await expect.poll(() => pickerFrame(page), { timeout: 10_000 }).toBeDefined();
+	await expect(pickerFrame(page)!.locator(".tp-item-compact")).toHaveCount(1, { timeout: 10_000 });
+
+	// The icon covers the field's last 10 to 30px; the mark sits wholly left of it.
+	const field = (await page.locator("#user").boundingBox())!;
+	expect((await markBox(page, "#user")).right).toBeLessThanOrEqual(field.x + field.width - 30);
+});
+
+test("the mark clears an icon in the field's end padding, and keeps to the edge of empty padding", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	const page = await context.newPage();
+	await serve(page, END_PADDING_LOGIN);
+	await page.goto("https://example.com/");
+	await markOn(page.locator("#user"));
+	await markOn(page.locator("#pass"));
+
+	// The icon covers the username field's last 12 to 32px; the mark sits wholly left of it.
+	const user = (await page.locator("#user").boundingBox())!;
+	expect((await markBox(page, "#user")).right).toBeLessThanOrEqual(user.x + user.width - 32);
+	// Nothing is drawn in the password field's padding, so the mark keeps its usual gap.
+	const pass = (await page.locator("#pass").boundingBox())!;
+	const { inset } = markMetrics(pass.height);
+	expect((await markBox(page, "#pass")).right).toBeCloseTo(pass.x + pass.width - inset, 0);
+
+	// It opens the menu from there.
+	await clickMarkAt(page, "#pass");
+	await expect.poll(() => pickerFrame(page), { timeout: 10_000 }).toBeDefined();
+	await expect(pickerFrame(page)!.locator(".tp-item-compact")).toHaveCount(1, { timeout: 10_000 });
+});
+
+test("the mark steps past a site control that covers only the edge of its spot", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	const page = await context.newPage();
+	await serve(page, EDGE_CONTROL_LOGIN);
+	await page.goto("https://example.com/");
+	await clickMarkAt(page, "#user");
+	await expect.poll(() => pickerFrame(page), { timeout: 10_000 }).toBeDefined();
+	await expect(pickerFrame(page)!.locator(".tp-item-compact")).toHaveCount(1, { timeout: 10_000 });
+
+	// The control spans the field's last 2 to 12px. The mark's base spot reaches 6px from the
+	// edge, so it must step past the control instead of sitting partly under it.
+	const field = (await page.locator("#user").boundingBox())!;
+	expect((await markBox(page, "#user")).right).toBeLessThanOrEqual(field.x + field.width - 12);
+});
+
+const STICKY_HEADER_LOGIN = `<!doctype html><html><head><title>login</title><style>
+	body { margin: 0; height: 3000px; background: #eef0f3; }
+	header { position: sticky; top: 0; height: 120px; background: rgb(30, 30, 30); z-index: 10; }
+	form { margin: 300px 40px 0; width: 340px; }
+	input { display: block; width: 100%; height: 42px; box-sizing: border-box; }
+	input + input { margin-top: 12px; }
+</style></head><body>
+	<header></header>
+	<form>
+		<input id="user" name="username" type="text" autocomplete="username" />
+		<input id="pass" name="password" type="password" autocomplete="current-password" />
+	</form>
+</body></html>`;
+
+test("the marks are on every field from the start, and none floats over a header that covers its field", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	const page = await context.newPage();
+	await serve(page, STICKY_HEADER_LOGIN);
+	await page.goto("https://example.com/");
+	// No focus, no pointer: the answer alone draws both.
+	await markOn(page.locator("#user"));
+	await markOn(page.locator("#pass"));
+	await expect(drawnMarks(page)).toHaveCount(2);
+
+	// Scroll the username field under the sticky header; the password field stays clear of it.
+	await page.evaluate(() => window.scrollTo(0, 340));
+	await expect(drawnMarks(page)).toHaveCount(1);
+	await markOn(page.locator("#pass"));
+
+	await page.evaluate(() => window.scrollTo(0, 0));
+	await expect(drawnMarks(page)).toHaveCount(2);
+});
+
+const MODAL_LOGIN = `<!doctype html><html><head><title>login</title><style>
+	body { margin: 40px; }
+	#modal { display: none; width: 340px; }
+	#modal.open { display: block; }
+	input { display: block; width: 100%; height: 42px; box-sizing: border-box; margin-top: 12px; }
+</style></head><body>
+	<button id="open" type="button">Sign in</button>
+	<div id="modal">
+		<form>
+			<input id="user" name="username" type="text" autocomplete="username" />
+			<input id="pass" name="password" type="password" autocomplete="current-password" />
+		</form>
+	</div>
+	<script>
+		document.getElementById("open").addEventListener("click", () => {
+			document.getElementById("modal").classList.add("open");
+		});
+	</script>
+</body></html>`;
+
+test("a form the page reveals gets its marks, and the open menu covers the mark under it", async ({
+	context,
+	extensionId,
+}) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	const page = await context.newPage();
+	await serve(page, MODAL_LOGIN);
+	await page.goto("https://example.com/");
+	// The form is in the page but hidden, and a class change shows it: no node is added, so only
+	// the marks' own tracking can notice. The field is already marked as a combobox, so the page's
+	// answer is in; nothing is drawn while the form is hidden.
+	await expect(page.locator("#user")).toHaveAttribute("aria-haspopup", "listbox", {
+		timeout: 10_000,
+	});
+	await expect(drawnMarks(page)).toHaveCount(0);
+	await page.locator("#open").click();
+	await markOn(page.locator("#user"));
+	await markOn(page.locator("#pass"));
+
+	// The username menu opens over the password field. Its host is drawn above the marks, so the
+	// password field's mark is under the menu, not on top of it.
+	await clickMark(page);
+	await expect.poll(() => pickerFrame(page), { timeout: 10_000 }).toBeDefined();
+	await expect(pickerFrame(page)!.locator(".tp-item-compact")).toHaveCount(1, {
+		timeout: 10_000,
+	});
+	const at = await markCenter(page.locator("#pass"));
+	const top = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.id ?? "", at);
+	expect(top).toMatch(/^tp-/);
 });

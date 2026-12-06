@@ -17,8 +17,12 @@ const h = vi.hoisted(() => ({
 	switchedOff: 0,
 	/** Held open by a test to act mid-round. */
 	gate: null as Promise<void> | null,
-	built: [] as { vault: VaultPortDeps & { apply(r: unknown): Promise<unknown> }; mover: unknown }[],
+	built: [] as {
+		vault: VaultPortDeps & { apply(r: unknown): Promise<unknown>; flush(): Promise<boolean> };
+		mover: unknown;
+	}[],
 	applied: [] as string[],
+	flushed: [] as string[],
 }));
 
 vi.mock("./api", async (importOriginal) => ({
@@ -34,11 +38,15 @@ vi.mock("./vault-port", () => ({
 			h.applied.push(deps.vaultId);
 			return null;
 		},
+		flush: async () => {
+			h.flushed.push(deps.vaultId);
+			return true;
+		},
 	}),
 }));
 vi.mock("./sync", () => ({
 	mailboxSync: (opts: {
-		vault: VaultPortDeps & { apply(r: unknown): Promise<unknown> };
+		vault: VaultPortDeps & { apply(r: unknown): Promise<unknown>; flush(): Promise<boolean> };
 		blobs: { mover: unknown };
 	}) => {
 		h.built.push({ vault: opts.vault, mover: opts.blobs.mover });
@@ -59,7 +67,7 @@ const A = "vault-a";
 const B = "vault-b";
 const SERVER = { kind: "custom", url: "https://mailbox.example" };
 
-function fakePlatform() {
+function fakePlatform(isLocked: () => Promise<boolean>) {
 	const meta = new Map<string, unknown>();
 	const subs = new Map<string, () => void>();
 	const cues = {
@@ -87,6 +95,7 @@ function fakePlatform() {
 			mailboxId: async () => "M".repeat(43),
 			mailboxSeal: async () => "",
 			mailboxOpen: async () => "",
+			isLocked,
 		} as unknown as InProcessMailboxPlatform["crypto"],
 		http: { send: async () => ({ status: 200, ok: true, body: new Uint8Array() }) },
 		sigKey: async () => "K",
@@ -137,11 +146,21 @@ function fakePlatform() {
 	return { platform, meta, subs, cues, queued, ready, status };
 }
 
-function setup() {
-	const fake = fakePlatform();
+/** `isLocked` answers the window's first look at the lock; a fresh launch is locked. */
+function setup(isLocked: () => Promise<boolean> = async () => true) {
+	const fake = fakePlatform(isLocked);
 	const mailbox = createInProcessMailbox(fake.platform);
-	mailbox.init();
-	return { ...fake, mailbox, driver: mailbox.driver };
+	const stop = mailbox.init();
+	return { ...fake, mailbox, driver: mailbox.driver, stop };
+}
+
+/** An answer the test gives when it chooses. */
+function later<T>() {
+	let give!: (value: T) => void;
+	const promise = new Promise<T>((resolve) => {
+		give = resolve;
+	});
+	return { promise, give };
 }
 
 beforeEach(() => {
@@ -151,6 +170,7 @@ beforeEach(() => {
 	h.gate = null;
 	h.built.length = 0;
 	h.applied.length = 0;
+	h.flushed.length = 0;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -181,6 +201,16 @@ describe("the in-process mailbox", () => {
 		expect(h.rounds).toEqual([A]);
 	});
 
+	it("a lock reported while an unlock is still finding the vault wins", async () => {
+		const t = setup();
+		t.ready(A);
+		t.cues.state?.(false);
+		t.cues.state?.(true);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(h.rounds).toEqual([]);
+		expect(t.driver.current(A)).toBe(false);
+	});
+
 	it("a lock mid-round leaves the vault no longer current, so nothing more is acknowledged", async () => {
 		const t = setup();
 		t.ready(A);
@@ -206,14 +236,16 @@ describe("the in-process mailbox", () => {
 		release();
 	});
 
-	it("mailbox merges go through the platform's merge queue", async () => {
+	it("mailbox merges, and the write that lands them, go through the platform's merge queue", async () => {
 		const t = setup();
 		t.ready(A);
 		t.cues.state?.(false);
 		await vi.waitFor(() => expect(h.built).toHaveLength(1));
 		await h.built[0]?.vault.apply({});
-		expect(t.queued).toEqual(["queued"]);
+		await h.built[0]?.vault.flush();
+		expect(t.queued).toEqual(["queued", "queued"]);
 		expect(h.applied).toEqual([A]);
+		expect(h.flushed).toEqual([A]);
 	});
 
 	it("a wake, a tick and a vault write together run one round, not a burst", async () => {
@@ -290,6 +322,103 @@ describe("the in-process mailbox", () => {
 		expect(await t.driver.members()).toEqual([
 			{ sigKey: "K", status: "active", lastCheckedDay: 1 },
 		]);
+	});
+});
+
+// Desktop: every reopen on Wayland, where closing destroys the window and the key stays in Rust.
+describe("a window that opens onto a vault already unlocked", () => {
+	it("runs one round for it, as an unlock would, and Sync now reaches the mailbox", async () => {
+		const t = setup(async () => false);
+		t.ready(A);
+		await vi.waitFor(() => expect(t.status(A)).toBe("synced"));
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(h.rounds).toEqual([A]);
+		expect(await t.driver.syncNow()).toBe("synced");
+		expect(h.rounds).toEqual([A, A]);
+	});
+
+	it("runs nothing while the vault is still locked, until it unlocks", async () => {
+		const t = setup();
+		t.ready(A);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(h.rounds).toEqual([]);
+		t.cues.state?.(false);
+		await vi.waitFor(() => expect(h.rounds).toEqual([A]));
+	});
+
+	it("an unlock reported before its first look answers is one round, not two", async () => {
+		const first = later<boolean>();
+		const t = setup(() => first.promise);
+		t.ready(A);
+		t.cues.state?.(false);
+		await vi.waitFor(() => expect(h.rounds).toEqual([A]));
+		first.give(false);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(h.rounds).toEqual([A]);
+	});
+
+	it("a lock reported before its first look answers wins", async () => {
+		const first = later<boolean>();
+		const t = setup(() => first.promise);
+		t.ready(A);
+		t.cues.state?.(true);
+		first.give(false);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(h.rounds).toEqual([]);
+		expect(t.driver.current(A)).toBe(false);
+	});
+
+	it("a lock reported while its first look is still finding the vault wins", async () => {
+		const t = setup(async () => false);
+		const found = later<string | undefined>();
+		t.platform.activeVaultId = () => found.promise;
+		t.ready(A);
+		await vi.advanceTimersByTimeAsync(0);
+		t.cues.state?.(true);
+		found.give(A);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(h.rounds).toEqual([]);
+		expect(t.driver.current(A)).toBe(false);
+	});
+
+	it("an answer that comes after the window is gone starts nothing", async () => {
+		const first = later<boolean>();
+		const t = setup(() => first.promise);
+		t.ready(A);
+		t.stop();
+		first.give(false);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(h.rounds).toEqual([]);
+	});
+
+	it("a lock state it can't read starts nothing, says so, and an unlock still starts it", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		try {
+			const t = setup(async () => {
+				throw new Error("no answer");
+			});
+			t.ready(A);
+			await vi.advanceTimersByTimeAsync(10_000);
+			expect(h.rounds).toEqual([]);
+			expect(warn).toHaveBeenCalled();
+			t.cues.state?.(false);
+			await vi.waitFor(() => expect(h.rounds).toEqual([A]));
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	it("a focus landing during its round, or just after, adds no round", async () => {
+		const t = setup(async () => false);
+		t.ready(A);
+		const release = holdRound();
+		await vi.waitFor(() => expect(h.rounds).toEqual([A]));
+		t.cues.wake?.();
+		release();
+		await vi.waitFor(() => expect(t.status(A)).toBe("synced"));
+		t.cues.wake?.();
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(h.rounds).toEqual([A]);
 	});
 });
 

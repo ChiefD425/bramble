@@ -1,19 +1,27 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SecurityKeyError } from "../adapters/security-key";
 import {
+	browserBackend,
 	createPrfCredential,
 	getPrfSecret,
 	getPrfSecretAcrossRpIds,
 	rpIdFor,
+	setWebauthnBackend,
 	setWebauthnInterceptionPauser,
 	setWebauthnRpId,
 	unlockRpIdOrder,
+	type WebauthnBackend,
 	webauthnUnlockPossible,
 } from "./webauthn-ceremony";
 
 const RAW_ID = new Uint8Array([1, 2, 3, 4]).buffer;
 const SECRET = new Uint8Array(32).fill(7).buffer;
 
-/** authData is 32 bytes rpIdHash then flags; BS (0x10) marks a synced credential. */
+/** User present + user verified: what a key with a PIN reports once its PIN was entered. */
+const UP_UV = 0x05;
+
+/** authData is 32 bytes rpIdHash then flags; UV (0x04) marks a PIN or biometric, BS (0x10) a
+ * synced credential. */
 function authData(flags: number): ArrayBuffer {
 	const bytes = new Uint8Array(37);
 	bytes[32] = flags;
@@ -22,10 +30,11 @@ function authData(flags: number): ArrayBuffer {
 
 type ExtResults = { prf?: { enabled?: boolean; results?: { first?: ArrayBuffer } } };
 
-function credential(ext: ExtResults, flags = 0) {
+/** create() answers through getAuthenticatorData(), get() through authenticatorData. */
+function credential(ext: ExtResults, flags = UP_UV) {
 	return {
 		rawId: RAW_ID,
-		response: { getAuthenticatorData: () => authData(flags) },
+		response: { getAuthenticatorData: () => authData(flags), authenticatorData: authData(flags) },
 		getClientExtensionResults: () => ext,
 	};
 }
@@ -47,6 +56,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	setWebauthnInterceptionPauser((run) => run());
 	setWebauthnRpId(undefined);
+	setWebauthnBackend(browserBackend);
 });
 
 describe("createPrfCredential ceremony options", () => {
@@ -198,6 +208,21 @@ describe("providers that cannot unlock the vault", () => {
 
 		await expect(createPrfCredential("YubiKey", { kind: "securityKey" })).rejects.toThrow(
 			/YubiKey 5\+/,
+		);
+	});
+
+	it("names the macOS version when Firefox on a Mac returns no PRF", async () => {
+		// Firefox reaches a key through Apple's API on a Mac, which reads its secret only from
+		// macOS 26.4 (Mozilla bug 2036607). The UA cannot tell which macOS it is, so say what it needs.
+		const create = vi.fn(async () => credential({ prf: { enabled: false } }));
+		vi.stubGlobal("navigator", {
+			credentials: { create, get: vi.fn() },
+			userAgent:
+				"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:161.0) Gecko/20100101 Firefox/161.0",
+		});
+
+		await expect(createPrfCredential("YubiKey", { kind: "securityKey" })).rejects.toThrow(
+			"Firefox on a Mac needs macOS 26.4 or later to unlock with a security key.",
 		);
 	});
 
@@ -479,5 +504,235 @@ describe("whether webauthn unlock is offerable at all", () => {
 	it("is on for Chromium, whose implicit rpID works even with no explicit one", () => {
 		setWebauthnRpId(undefined, { implicitUsable: true });
 		expect(webauthnUnlockPossible()).toBe(true);
+	});
+});
+
+// A key computes a different secret with and without its PIN, so a key added without one stops
+// unlocking once a PIN is set. New keys therefore always use theirs. See
+// docs/security-keys-desktop-firefox.md, "Keys use their PIN".
+describe("new security keys use their PIN", () => {
+	/** create() without a secret, so the second ceremony runs and its flags decide. */
+	function twoTaps(getFlags = UP_UV) {
+		const create = vi.fn(async () => credential({ prf: { enabled: true } }));
+		const get = vi.fn(async () => credential({ prf: { results: { first: SECRET } } }, getFlags));
+		return stubCredentials({ create, get });
+	}
+
+	it("asks a security key for its PIN when it is added", async () => {
+		const api = twoTaps();
+		await createPrfCredential("YubiKey", { kind: "securityKey" });
+
+		expect(publicKeyArg(api.create).authenticatorSelection).toEqual({
+			residentKey: "discouraged",
+			userVerification: "required",
+		});
+		expect(publicKeyArg(api.get).userVerification).toBe("required");
+	});
+
+	it("refuses a security key whose read skipped the PIN", async () => {
+		twoTaps(0x01);
+		await expect(createPrfCredential("YubiKey", { kind: "securityKey" })).rejects.toThrow(
+			"This key didn't ask for its PIN, so it can't unlock your vault. Try again and enter its PIN.",
+		);
+	});
+
+	it("reports uv from the read that produced the secret", async () => {
+		twoTaps(UP_UV);
+		expect((await createPrfCredential("YubiKey", { kind: "securityKey" })).uv).toBe(true);
+	});
+
+	/** A read that carries the secret but no response to take flags from. */
+	const bareRead = () =>
+		vi.fn(async () => ({
+			rawId: RAW_ID,
+			getClientExtensionResults: () => ({ prf: { results: { first: SECRET } } }),
+		}));
+
+	it("takes the secret from a read with no authenticator data, as not verified", async () => {
+		stubCredentials({ get: bareRead() });
+		const got = await getPrfSecret([{ credentialId: new Uint8Array([1]) }], new Uint8Array(32));
+		expect(got.hmacSecret).toEqual(new Uint8Array(SECRET));
+		expect(got.uv).toBe(false);
+	});
+
+	it("refuses a security key whose read has no authenticator data to show its PIN", async () => {
+		stubCredentials({
+			create: vi.fn(async () => credential({ prf: { enabled: true } })),
+			get: bareRead(),
+		});
+		await expect(createPrfCredential("YubiKey", { kind: "securityKey" })).rejects.toThrow(
+			"This key didn't ask for its PIN, so it can't unlock your vault. Try again and enter its PIN.",
+		);
+	});
+
+	it("registers a security key under the shared rpID where the implicit one is unusable", async () => {
+		setWebauthnRpId("bramble.sh", { implicitUsable: false });
+		const firefox = twoTaps();
+		await createPrfCredential("YubiKey", { kind: "securityKey" });
+		expect(publicKeyArg(firefox.create).rp.id).toBe("bramble.sh");
+		expect(publicKeyArg(firefox.get).rpId).toBe("bramble.sh");
+
+		setWebauthnRpId("bramble.sh", { implicitUsable: true });
+		const chromium = twoTaps();
+		await createPrfCredential("YubiKey", { kind: "securityKey" });
+		expect(publicKeyArg(chromium.create).rp.id).toBeUndefined();
+	});
+
+	it("tells the browser which keys the vault already has", async () => {
+		const api = twoTaps();
+		const known = new Uint8Array([4, 2]);
+		await createPrfCredential("YubiKey", { kind: "securityKey", exclude: [known] });
+		expect(publicKeyArg(api.create).excludeCredentials).toEqual([
+			{ type: "public-key", id: known },
+		]);
+	});
+
+	it("says a key is already added when the browser refuses it as one the vault has", async () => {
+		stubCredentials({
+			create: vi.fn(async () => {
+				throw new DOMException("excluded", "InvalidStateError");
+			}),
+		});
+		const added = await createPrfCredential("YubiKey", { kind: "securityKey" }).catch((e) => e);
+		expect(added).toBeInstanceOf(SecurityKeyError);
+		expect(added).toMatchObject({ trouble: "already-added" });
+	});
+
+	it("passes the requested userVerification to get", async () => {
+		const api = stubCredentials();
+		await getPrfSecret([{ credentialId: new Uint8Array([1]) }], new Uint8Array(32), {
+			userVerification: "discouraged",
+		});
+		expect(publicKeyArg(api.get).userVerification).toBe("discouraged");
+	});
+
+	it("routes ceremonies through an installed backend", async () => {
+		vi.stubGlobal("navigator", {
+			credentials: {
+				create: () => {
+					throw new Error("navigator.credentials must not be touched");
+				},
+				get: () => {
+					throw new Error("navigator.credentials must not be touched");
+				},
+			},
+		});
+		const fake = {
+			create: vi.fn(async () => ({
+				rawId: new Uint8Array([9]),
+				prfEnabled: true,
+				uv: true,
+				synced: false,
+			})),
+			get: vi.fn(async () => ({
+				rawId: new Uint8Array([9]),
+				prfFirst: new Uint8Array(32).fill(3),
+				uv: true,
+			})),
+		} satisfies WebauthnBackend;
+		setWebauthnBackend(fake);
+
+		const made = await createPrfCredential("YubiKey", { kind: "securityKey" });
+
+		expect(fake.create).toHaveBeenCalledOnce();
+		expect(fake.create).toHaveBeenCalledWith(
+			expect.objectContaining({
+				userName: "YubiKey",
+				selection: { residentKey: "discouraged", userVerification: "required" },
+			}),
+		);
+		expect(fake.get).toHaveBeenCalledOnce();
+		expect(fake.get).toHaveBeenCalledWith(
+			expect.objectContaining({ userVerification: "required" }),
+		);
+		expect(made).toMatchObject({ credentialId: new Uint8Array([9]), uv: true, synced: false });
+		expect(made.hmacSecret).toEqual(new Uint8Array(32).fill(3));
+	});
+});
+
+// The desktop app takes a key's PIN in its own field and sends it with the request; browsers ask
+// for it themselves and never see one. See docs/security-keys-desktop-firefox.md, section 5.
+describe("a PIN typed into Bramble", () => {
+	function fakeBackend() {
+		const fake = {
+			create: vi.fn(async () => ({
+				rawId: new Uint8Array([9]),
+				prfFirst: new Uint8Array(32).fill(3),
+				uv: true,
+				synced: false,
+			})),
+			get: vi.fn(async () => ({
+				rawId: new Uint8Array([9]),
+				prfFirst: new Uint8Array(32).fill(3),
+				uv: true,
+			})),
+		} satisfies WebauthnBackend;
+		setWebauthnBackend(fake);
+		return fake;
+	}
+
+	it("goes to the backend with the key it adds", async () => {
+		const fake = fakeBackend();
+		await createPrfCredential("YubiKey", { kind: "securityKey", pin: "1234" });
+		expect(fake.create).toHaveBeenCalledWith(expect.objectContaining({ pin: "1234" }));
+
+		await createPrfCredential("YubiKey", { kind: "securityKey", newPin: "4321" });
+		expect(fake.create).toHaveBeenLastCalledWith(expect.objectContaining({ newPin: "4321" }));
+	});
+
+	it("goes to the backend with an unlock", async () => {
+		const fake = fakeBackend();
+		await getPrfSecretAcrossRpIds(
+			[{ credentialId: new Uint8Array([9]) }],
+			new Uint8Array(32),
+			["bramble.sh"],
+			"required",
+			"1234",
+		);
+		expect(fake.get).toHaveBeenCalledWith(
+			expect.objectContaining({ pin: "1234", userVerification: "required" }),
+		);
+	});
+
+	it("is never sent when nobody typed one", async () => {
+		const fake = fakeBackend();
+		await getPrfSecret([{ credentialId: new Uint8Array([9]) }], new Uint8Array(32));
+		expect(fake.get.mock.calls[0]).toEqual([
+			expect.not.objectContaining({ pin: expect.anything() }),
+		]);
+	});
+});
+
+// The desktop words its own errors; it reads which WebAuthn failure was behind core's message.
+describe("the WebAuthn error behind an explanation", () => {
+	it("is kept as the cause when adding a key is cancelled or times out", async () => {
+		const create = vi.fn(async () => {
+			throw new DOMException("cancelled", "NotAllowedError");
+		});
+		stubCredentials({ create });
+		const error = await createPrfCredential("YubiKey", { kind: "securityKey" }).catch((e) => e);
+		expect((error.cause as { name?: string })?.name).toBe("NotAllowedError");
+	});
+
+	it("is kept as the cause when no key answers an unlock", async () => {
+		const get = vi.fn(async () => {
+			throw new DOMException("nothing", "NotAllowedError");
+		});
+		stubCredentials({ get });
+		const error = await getPrfSecret([{ credentialId: new Uint8Array([1]) }], new Uint8Array(32), {
+			forUnlock: true,
+		}).catch((e) => e);
+		expect((error.cause as { name?: string })?.name).toBe("NotAllowedError");
+	});
+
+	it("tells someone adding a key that it needs a PIN", async () => {
+		// A key with no PIN yet may be refused by a browser that cannot set one (Firefox on Linux).
+		const create = vi.fn(async () => {
+			throw new DOMException("cancelled", "NotAllowedError");
+		});
+		stubCredentials({ create });
+		await expect(createPrfCredential("YubiKey", { kind: "securityKey" })).rejects.toThrow(
+			/needs a PIN/,
+		);
 	});
 });

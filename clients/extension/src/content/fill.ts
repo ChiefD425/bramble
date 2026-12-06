@@ -1,3 +1,4 @@
+import { chooseOption } from "./choose-option";
 import {
 	type CardChoiceField,
 	closestAcrossShadow,
@@ -14,9 +15,11 @@ import type { CustomFieldData, FillPayload } from "./types";
 const BUBBLES = { bubbles: true, composed: true } as const;
 const CANCELABLE = { ...BUBBLES, cancelable: true } as const;
 
-/** Sets an input's value via the native setter so frameworks (React) observe the change. */
-function setNativeValue(el: HTMLInputElement, value: string): void {
-	const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+/** Sets a box's value via the native setter so frameworks (React) observe the change. */
+function setNativeValue(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+	const proto =
+		el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+	const desc = Object.getOwnPropertyDescriptor(proto, "value");
 	desc?.set?.call(el, value);
 }
 
@@ -27,7 +30,11 @@ function setNativeValue(el: HTMLInputElement, value: string): void {
  * widgets that read `event.nativeEvent.data` rather than the field's value
  * (segmented code boxes, most formatted inputs) ignore it entirely.
  */
-function insertValue(el: HTMLInputElement, value: string, inputType: string): void {
+function insertValue(
+	el: HTMLInputElement | HTMLTextAreaElement,
+	value: string,
+	inputType: string,
+): void {
 	const key = value.length === 1 ? value : null;
 	if (key) el.dispatchEvent(new KeyboardEvent("keydown", { key, ...CANCELABLE }));
 	el.dispatchEvent(new InputEvent("beforeinput", { data: value, inputType, ...CANCELABLE }));
@@ -36,48 +43,10 @@ function insertValue(el: HTMLInputElement, value: string, inputType: string): vo
 	if (key) el.dispatchEvent(new KeyboardEvent("keyup", { key, ...CANCELABLE }));
 }
 
-function fillField(el: HTMLInputElement, value: string): void {
+/** Writes `value` as typed text, then `change`: inputs and textareas alike. Focus doesn't move. */
+export function fillField(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
 	insertValue(el, value, "insertText");
 	el.dispatchEvent(new Event("change", { bubbles: true }));
-}
-
-/** Sets a `<select>` via the native setter, so frameworks observe it as they do an input. */
-function setNativeSelectValue(el: HTMLSelectElement, value: string): void {
-	const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
-	desc?.set?.call(el, value);
-}
-
-/**
- * Picks the option matching one of `candidates`, by `value` first and visible text second, and
- * reports whether anything matched.
- *
- * Both are needed. A month dropdown's values are "01".."12" on one site and "1".."12" on the
- * next, and its text is "04 - April"; a year's are "2030" or "30". Nothing is written unless an
- * option genuinely matches, because a select that holds a value it never offered is worse than
- * one left alone: the form reads it as the placeholder and the user sees no error.
- */
-function chooseOption(el: HTMLSelectElement, candidates: string[]): boolean {
-	const options = Array.from(el.options);
-	const find = (test: (opt: HTMLOptionElement, want: string) => boolean) => {
-		for (const candidate of candidates) {
-			const want = candidate.trim().toLowerCase();
-			if (!want) continue;
-			const hit = options.find((opt) => test(opt, want));
-			if (hit) return hit;
-		}
-		return null;
-	};
-	const option =
-		find((opt, want) => opt.value.trim().toLowerCase() === want) ??
-		find((opt, want) => {
-			const text = (opt.textContent ?? "").trim().toLowerCase();
-			return text === want || text.startsWith(`${want} `) || text.startsWith(`${want}-`);
-		});
-	if (!option) return false;
-	setNativeSelectValue(el, option.value);
-	el.dispatchEvent(new Event("input", BUBBLES));
-	el.dispatchEvent(new Event("change", { bubbles: true }));
-	return true;
 }
 
 // Segmented widgets route keystrokes through whichever box has focus, so filling
@@ -281,8 +250,8 @@ export function fillCard(card: Extract<FillPayload, { kind: "card" }>, isAuto: b
 		filled = true;
 	};
 	// The expiry pair is typed on some forms and chosen from a dropdown on others, so it goes
-	// through one writer that knows both. Candidates are ordered widest-first; chooseOption takes
-	// the first an option actually offers, and a text field takes the leading one.
+	// through one writer that knows both. A dropdown takes the one option that matches a
+	// candidate (by value, then by its leading number), and a text field takes the leading one.
 	const putExpiry = (el: CardChoiceField | null, candidates: string[]): void => {
 		const value = candidates[0];
 		if (!el || !value || !isRendered(el)) return;

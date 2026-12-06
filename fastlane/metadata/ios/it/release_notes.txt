@@ -1,10 +1,12 @@
-Novità di questa versione:
+Novità in questa versione:
 
-- Dimensione testo in Impostazioni → Generale ingrandisce o riduce il testo di Bramble, e Bramble ora segue le impostazioni del dispositivo per dimensione del testo, contrasto e riduzione del movimento.
-- Cambi cassaforte dal menu in alto, assegni un colore a ogni cassaforte e sposti o copi le voci in un'altra cassaforte.
-- Ora le note si possono formattare, con una barra degli strumenti e un'anteprima.
-- Bramble ora rimuove i dettagli nascosti, come il luogo in cui è stata scattata una foto, dalle foto e dai documenti che allega. Può disattivarlo con Rimuovere metadati in Impostazioni → Sicurezza.
-- Se perde un dispositivo, Ruotare segreto in Impostazioni → Sicurezza cambia la chiave della cassaforte, così il dispositivo smarrito non può aprire nulla di ciò che salva in seguito.
-- Aggiornamenti di sicurezza alle librerie su cui si basa l'app.
+- Archiviare una voce dal menu ⋮ nell'elenco, con annullamento. Ripristinarla allo stesso modo dagli elementi archiviati.
+- Mostrare una password a caratteri grandi, per leggerla da uno schermo mentre la si digita su un altro.
+- Copiare o condividere un codice di accoppiamento non blocca più Bramble né annulla l'invito; un dispositivo che si associa di nuovo sostituisce la voce precedente invece di comparire due volte.
+- I dispositivi che non riescono a raggiungersi direttamente ora si sincronizzano tramite il relay invece di riprovare all'infinito.
+- Le importazioni da 1Password 7 e versioni precedenti non si bloccano più su una data illeggibile.
+- Gli alias email con dominio personalizzato possono avere il nome del sito e SimpleLogin mantiene lo stile dell'alias una volta scelto un dominio.
+- Quando si compila una password, gli accessi del sottodominio della pagina vengono elencati per primi.
+- Vari miglioramenti all'interfaccia.
 
-Non è necessario alcun account e tutto ciò che esce dal dispositivo è protetto da crittografia end-to-end.
+Nessun account necessario e tutto ciò che lascia il dispositivo è crittografato end-to-end.

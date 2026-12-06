@@ -7,8 +7,8 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CHROME_LOCALES_DIR, LOCALES } from "./locales.mjs";
-import { translateBatch } from "./ollama.mjs";
+import { CHROME_LOCALES_DIR } from "./locales.mjs";
+import { forEachLocale, translateBatch } from "./ollama.mjs";
 
 const SOURCE_DIR = "en";
 
@@ -20,7 +20,7 @@ export async function run() {
 		return;
 	}
 	const src = JSON.parse(readFileSync(srcPath, "utf8"));
-	for (const { code, name } of LOCALES) {
+	await forEachLocale(async ({ code, name }) => {
 		// Chrome locale dirs use underscores (pt_BR), not hyphens.
 		const chromeCode = code.replace("-", "_");
 		const dir = join(CHROME_LOCALES_DIR, chromeCode);
@@ -47,9 +47,15 @@ export async function run() {
 		for (const [key, entry] of Object.entries(src)) {
 			out[key] = { message: existing[key]?.message ?? filled[key] };
 			if (entry.description) out[key].description = entry.description;
+			// A named placeholder ($LIST$) is only substituted where the locale's own entry defines
+			// it, so the definitions travel with every translation.
+			if (entry.placeholders) out[key].placeholders = entry.placeholders;
+			const tokens = entry.message.match(/\$[A-Za-z_]+\$/g) ?? [];
+			const lost = tokens.filter((token) => !out[key].message?.includes(token));
+			if (lost.length) console.warn(`  ${chromeCode}: ${key} lost ${lost.join(", ")}; fix it by hand`);
 		}
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(target, `${JSON.stringify(out, null, "\t")}\n`);
 		if (missing.length) console.log(`  ${chromeCode}: wrote ${missing.length}`);
-	}
+	});
 }

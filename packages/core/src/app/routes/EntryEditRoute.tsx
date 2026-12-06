@@ -1,8 +1,9 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePrefs } from "../../hooks/usePrefs";
 import { type EntryData, type OpenedVersion, useVault } from "../../hooks/useVault";
 import { checkPasswordBreach } from "../../util/pwned";
+import { mergeEdit } from "../../vault/merge-edit";
 import { getEntryMode } from "../entry-modes";
 import { usePopOut } from "../hooks/usePopOut";
 import { useRouteBack } from "../hooks/useRouteBack";
@@ -33,7 +34,12 @@ export function EntryEditRoute() {
 			registerDraftGetter(getter && ((): EditDraft => ({ values: getter(), opened }))),
 		[registerDraftGetter, opened],
 	);
-	if (!entry) return null;
+	const readOnly = entry !== undefined && getEntryMode(entry.type).readOnly === true;
+	// A type a newer build made: this build's form would rewrite it as something it understands.
+	useEffect(() => {
+		if (readOnly) navigate({ to: "/vault/$entryId", params: { entryId }, replace: true });
+	}, [readOnly, navigate, entryId]);
+	if (!entry || readOnly) return null;
 
 	const mode = getEntryMode(entry.type);
 
@@ -42,7 +48,7 @@ export function EntryEditRoute() {
 		// The form returns each field it edits, cleared ones included; everything else the opened
 		// version holds stays (archived state, a field a newer build added).
 		const { id: _id, ...kept } = before;
-		const data = { ...kept, ...edited } as EntryData;
+		const data = mergeEdit(kept, edited);
 		// The result belongs to the password it checked: a new password is checked now, or left
 		// without one (checks off, or offline) for the next check to fill in.
 		if (data.type === "login" && before.type === "login") {

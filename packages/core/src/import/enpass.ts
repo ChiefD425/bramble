@@ -7,12 +7,24 @@ import { z } from "zod";
 import type { CardEntryData, EntryData, LoginEntryData } from "../hooks/useVault";
 import { cardBrand, cardBrandNamed } from "../util/card";
 import { normalizeTags } from "../vault/tags";
-import { asText, hostLabel, type RawField, summarize, toCustomFields } from "./shared";
-import type { ImportResult } from "./types";
+import { type IdentityFieldMap, toIdentity } from "./identity";
+import {
+	asText,
+	type Expiry,
+	hostLabel,
+	type RawField,
+	splitExpiry,
+	summarize,
+	toCustomFields,
+} from "./shared";
+import type { ImportParserContext, ImportResult } from "./types";
 
 // 0/1 in every export seen; booleans tolerated.
 const flag = z.union([z.number(), z.boolean()]).nullish();
 const fieldSchema = z.object({
+	// The template's own id for a field (130 is an identity's first name in every language);
+	// a field someone added gets a large one.
+	uid: z.union([z.number(), z.string()]).nullish(),
 	type: z.string().nullish(),
 	label: z.string().nullish(),
 	value: z.union([z.string(), z.number()]).nullish(),
@@ -108,14 +120,159 @@ function toLogin(fields: Field[], base: Base): LoginEntryData {
 	};
 }
 
-type Expiry = Pick<CardEntryData, "expMonth" | "expYear">;
+/** Which part of an identity an Enpass label names, compared lower-cased. Only for an export
+ *  whose fields carry no template ids. */
+const IDENTITY_LABELS: [RegExp, keyof IdentityFieldMap][] = [
+	[/^title$/, "title"],
+	[/^first name$/, "first"],
+	[/^middle name$/, "middle"],
+	[/^(last name|surname)$/, "last"],
+	[/^(full )?name$/, "full"],
+	[/^(company|organi[sz]ation)$/, "company"],
+	[/^(address|street|street address|address line ?1|address line ?2|apartment)$/, "street"],
+	[/^(city|town)$/, "city"],
+	[/^(state|province|region|county)$/, "region"],
+	[/^(zip|zip code|postal code|postcode)$/, "postalCode"],
+	[/^country$/, "country"],
+	[/birth/, "birthday"],
+];
 
-/** "MM/YY" or "MM/YYYY", the forms Enpass writes. */
-function splitExpiry(value: string): Expiry | null {
-	const m = /^(\d{1,2})\s*[/-]\s*(\d{2}|\d{4})$/.exec(value.trim());
-	const month = Number(m?.[1]);
-	if (!m?.[2] || month < 1 || month > 12) return null;
-	return { expMonth: String(month), expYear: m[2] };
+/** The identity template's fields by their ids, the same in every language Enpass speaks (as
+ *  Proton Pass reads them). The work address (221 to 225) stays custom fields. */
+const IDENTITY_UIDS: Readonly<Record<number, keyof IdentityFieldMap>> = {
+	130: "first",
+	131: "middle",
+	132: "last",
+	134: "birthday",
+	143: "street",
+	144: "city",
+	145: "region",
+	146: "country",
+	147: "postalCode",
+	149: "phone",
+	151: "phone",
+	140: "phone",
+	137: "company",
+	213: "company",
+	165: "email",
+};
+/** Social security number. */
+const HIDDEN_UIDS: ReadonlySet<number> = new Set([212]);
+const DOCUMENT_LABEL = /social security|passport|licen[cs]e|\bssn\b/i;
+const ADDRESS_PARTS: ReadonlySet<keyof IdentityFieldMap> = new Set([
+	"street",
+	"city",
+	"region",
+	"postalCode",
+	"country",
+]);
+
+const LIST_PARTS = new Set<keyof IdentityFieldMap>([
+	"email",
+	"phone",
+	"company",
+	"street",
+	"region",
+]);
+
+interface IdentityField extends Field {
+	uid?: number;
+	/** The heading above it: "HOME ADDRESS", "WORK ADDRESS". */
+	section?: string;
+}
+
+/** An identity's filled fields, each with the section heading it sits under. */
+function sectionedFields(item: EnpassItem): IdentityField[] {
+	const out: IdentityField[] = [];
+	let section: string | undefined;
+	for (const f of item.fields ?? []) {
+		if (f.deleted) continue;
+		const type = f.type ?? "";
+		if (type === "section") {
+			section = f.label?.trim() || undefined;
+			continue;
+		}
+		const value = f.value == null ? "" : String(f.value);
+		if (value === "") continue;
+		const uid = f.uid == null || f.uid === "" ? undefined : Number(f.uid);
+		out.push({
+			type,
+			label: f.label?.trim() || type,
+			value,
+			hidden: Boolean(f.sensitive) || SECRET_TYPES.has(type),
+			uid: Number.isFinite(uid) ? uid : undefined,
+			section,
+		});
+	}
+	return out;
+}
+
+/** "WORK ADDRESS" as "Work address"; a heading in mixed case as it is. */
+function headingText(section: string): string {
+	return section === section.toUpperCase()
+		? section.charAt(0) + section.slice(1).toLowerCase()
+		: section;
+}
+
+/** What an export without field ids says a field is: by its type, else by its label. */
+function labelPart(f: IdentityField): keyof IdentityFieldMap | undefined {
+	if (f.type === "email") return "email";
+	if (f.type === "phone") return "phone";
+	return IDENTITY_LABELS.find(([re]) => re.test(f.label.toLowerCase()))?.[1];
+}
+
+/** The identity template, read by its field ids, or by label and type in an export without them.
+ *  A label the item uses twice is named with its section, so the work address's street reads as
+ *  "Street (Work address)" and never as the home address's. */
+function toIdentityEntry(item: EnpassItem, base: Base): EntryData {
+	const fields = sectionedFields(item);
+	const labelCount = new Map<string, number>();
+	for (const f of item.fields ?? []) {
+		const label = f.label?.trim();
+		if (label && f.type !== "section" && !f.deleted) {
+			labelCount.set(label, (labelCount.get(label) ?? 0) + 1);
+		}
+	}
+	const byId = fields.some((f) => f.uid !== undefined && f.uid in IDENTITY_UIDS);
+	const source: Record<string, string> = {};
+	const labels = new Map<string, string>();
+	const map: Record<string, string | string[]> = {};
+	const hidden: string[] = [];
+	const assign = (part: keyof IdentityFieldMap, key: string) => {
+		if (LIST_PARTS.has(part)) map[part] = [...((map[part] as string[] | undefined) ?? []), key];
+		else map[part] ??= key;
+	};
+	let addressSection: string | null = null;
+	fields.forEach((f, i) => {
+		const key = `field:${i}`;
+		source[key] = f.value;
+		const repeated = (labelCount.get(f.label) ?? 0) > 1 && f.section;
+		labels.set(key, repeated ? `${f.label} (${headingText(f.section ?? "")})` : f.label);
+		if (
+			f.hidden ||
+			(f.uid !== undefined && HIDDEN_UIDS.has(f.uid)) ||
+			DOCUMENT_LABEL.test(f.label)
+		) {
+			hidden.push(key);
+		}
+		const part = byId ? (f.uid === undefined ? undefined : IDENTITY_UIDS[f.uid]) : labelPart(f);
+		if (part && !byId && ADDRESS_PARTS.has(part)) {
+			// By label, the address is the first section that has one; another section's are its own.
+			addressSection ??= f.section ?? "";
+			if ((f.section ?? "") !== addressSection) return;
+		}
+		if (part) assign(part, key);
+	});
+	const identity = toIdentity(
+		source,
+		{ ...(map as IdentityFieldMap), hidden },
+		{ name: base.name },
+	);
+	const customFields = identity.customFields?.map((c) => ({
+		...c,
+		key: labels.get(c.key) ?? c.key,
+	}));
+	return { ...identity, ...base, customFields };
 }
 
 function toCard(fields: Field[], base: Base): CardEntryData {
@@ -168,7 +325,10 @@ function folderPaths(folders: Folders): (uuid: string) => string[] {
 const seconds = (s: number | null | undefined): number | undefined => (s ? s * 1000 : undefined);
 
 /** Parse an Enpass .json export into Bramble entries. Throws on non-Enpass input. */
-export function parseEnpass(raw: string | Uint8Array): ImportResult {
+export function parseEnpass(
+	raw: string | Uint8Array,
+	context: Pick<ImportParserContext, "identities"> = {},
+): ImportResult {
 	let json: unknown;
 	try {
 		json = JSON.parse(asText(raw));
@@ -205,6 +365,8 @@ export function parseEnpass(raw: string | Uint8Array): ImportResult {
 		const template = item.template_type ?? "";
 		if (template.startsWith("creditcard.")) {
 			imported.push(toCard(fields, base));
+		} else if (template === "identity.default" && context.identities) {
+			imported.push(toIdentityEntry(item, base));
 		} else if (
 			template.startsWith("login.") ||
 			template.startsWith("password.") ||

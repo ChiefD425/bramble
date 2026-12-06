@@ -58,7 +58,7 @@ async function passwordSlotId(
 	return slot ? bytesToBase64(slot.slotId) : undefined;
 }
 
-export type EntryType = "login" | "card" | "note" | "ssh-key" | "unlock-key";
+export type EntryType = "login" | "card" | "note" | "ssh-key" | "identity" | "unlock-key";
 /** The kinds a person ever sees; `unlock-key` is never listed, opened or offered. */
 export type VisibleEntryType = Exclude<EntryType, "unlock-key">;
 
@@ -183,6 +183,36 @@ export interface NoteEntryData extends BaseEntryData {
 	type: "note";
 }
 
+/** A person's name as forms ask for it; the full name is composed, never stored. */
+export interface IdentityPerson {
+	title?: string;
+	first?: string;
+	middle?: string;
+	last?: string;
+}
+
+/** A postal address. `street` holds one line per line; `country` is an ISO 3166-1 alpha-2 code
+ * when the app could resolve one, else the text as imported. */
+export interface IdentityAddress {
+	street?: string;
+	city?: string;
+	region?: string;
+	postalCode?: string;
+	country?: string;
+}
+
+/** Who you are when a form asks. See docs/identities.md. */
+export interface IdentityEntryData extends BaseEntryData {
+	type: "identity";
+	person?: IdentityPerson;
+	email?: string;
+	phone?: string;
+	company?: string;
+	address?: IdentityAddress;
+	/** YYYY-MM-DD. */
+	birthday?: string;
+}
+
 /** An SSH key pair. Stored and copied only, never autofilled. */
 export interface SshKeyEntryData extends BaseEntryData {
 	type: "ssh-key";
@@ -211,6 +241,7 @@ export type EntryData =
 	| CardEntryData
 	| NoteEntryData
 	| SshKeyEntryData
+	| IdentityEntryData
 	| UnlockKeyEntryData;
 
 export type Entry = EntryData & { id: string };
@@ -263,6 +294,7 @@ import {
 	type SyncedSettings,
 	shownFiles,
 } from "../sync";
+import { deviceNameKey, givenDeviceName } from "../sync/device-names";
 import { formerGroups, groupFingerprint, sameVault, withFormerGroup } from "../sync/former-groups";
 import { withSyncGroupLock } from "../sync/group-lock";
 import {
@@ -320,6 +352,7 @@ import {
 	removePasswordSlot,
 	removeWebauthnSlot,
 	type StoredKeyLabel,
+	unlockUserVerification,
 	upsertPasswordSlot,
 	upsertRecoverySlot,
 	type WebauthnKeyMeta,
@@ -348,6 +381,17 @@ export { entryDataSchema };
 
 // Renaming this VALUE would orphan every existing user's key labels; only the constant moved.
 const WEBAUTHN_KEY_LABELS_PREF = "pref.securityKeyLabels";
+
+/** A key's secret did not open its slot: the wrong secret, not a refused or missing key. */
+export class VerifierMismatchError extends Error {}
+
+/**
+ * Whether unlock retries an older key without its PIN when its secret no longer matches. A key
+ * added before its PIN existed holds the no-PIN secret, and "preferred" reads the other one once
+ * a PIN is set. Off if a device check shows Chrome cannot read a PIN-set key without the PIN.
+ * See docs/security-keys-desktop-firefox.md, "Keys use their PIN".
+ */
+export const REPAIR_WITHOUT_UV = true;
 
 /** Reactive vault state. A change here re-renders components that read it. */
 export interface VaultState {
@@ -579,8 +623,14 @@ export interface VaultActions {
 	setMasterPassword(password: string): Promise<void>;
 	/** Remove the master-password slot. Requires a security key (invariant B). */
 	disableMasterPassword(): Promise<void>;
-	unlockWithWebauthnKey(): Promise<void>;
-	registerWebauthnKey(label: string, kind?: WebauthnKeyKind): Promise<void>;
+	/** `pin`: the key's PIN typed into Bramble, where the platform takes it there (desktop). */
+	unlockWithWebauthnKey(opts?: { pin?: string }): Promise<void>;
+	/** `pin` / `newPin` as for unlock; `newPin` gives a key that has no PIN its first one. */
+	registerWebauthnKey(
+		label: string,
+		kind?: WebauthnKeyKind,
+		opts?: { pin?: string; newPin?: string },
+	): Promise<void>;
 	revokeWebauthnKey(slotIdB64: string): Promise<void>;
 	/** Generate (or reset) the recovery code; returns the plaintext to show once. */
 	generateRecoveryCode(): Promise<string>;
@@ -1246,18 +1296,21 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		});
 	}, [crypto, closeOpenVault]);
 
-	// The macOS AutoFill extension unlocked this vault and the shell loaded its key: open it here
-	// too, as after the app's own Touch ID, so the next fill asks for nothing. The shell only does
-	// that for the active vault while locked; the id check keeps a stale event from opening another.
+	// The vault was unlocked elsewhere: in the macOS AutoFill extension, whose key the shell loaded, or
+	// in another of the extension's windows. Open it here too, as after this window's own unlock. The
+	// id check keeps a stale event from opening another vault; a window already open has nothing to
+	// do, and opening it again would tell the others, which would tell it back.
+	const isLockedRef = useRef(isLocked);
+	isLockedRef.current = isLocked;
 	useEffect(() => {
 		return crypto.onExternalUnlock?.((vaultId) => {
-			if (vaultId !== activeId) return;
+			if (vaultId !== activeId || !isLockedRef.current) return;
 			void openUnlocked(vaultId)
 				.then(() => {
 					setIsLocked(false);
 					void shell.flushPendingCornerCapture().catch(() => {});
 				})
-				.catch((e) => console.error("[vault] AutoFill unlock did not open the vault:", e));
+				.catch((e) => console.error("[vault] an unlock elsewhere did not open the vault:", e));
 		});
 	}, [crypto, activeId, openUnlocked, shell]);
 
@@ -1380,7 +1433,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				wrappedVekB64: bytesToBase64(slot.wrappedVek),
 				magicVersion: verifierPrefix(),
 			});
-			if (!ok) throw new Error(t`Security-key unlock failed (verifier mismatch).`);
+			if (!ok) throw new VerifierMismatchError(t`Security-key unlock failed (verifier mismatch).`);
 			await openUnlocked(activeId ?? null);
 			setIsLocked(false);
 			void shell.flushPendingCornerCapture().catch(() => {});
@@ -1390,50 +1443,116 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
 	/** One tap from any registered key, under whichever rpID it lives. Unlock and re-auth share it. */
 	const tapAnyWebauthnKey = useCallback(
-		async (slots: WebauthnSlot[]) => {
+		async (
+			slots: WebauthnSlot[],
+			storedLabels: Record<string, StoredKeyLabel>,
+			userVerification: UserVerificationRequirement,
+			pin?: string,
+		) => {
 			// Platform keys and security keys live under different rpIDs and the vault file does not
 			// record which is which, so a mixed vault may need both tried. Order by what THIS vault
 			// holds: the labels pref is not vault-scoped, so reading it raw would let a platform key
-			// in another vault cost this one an extra prompt.
-			//
-			// Read the pref rather than the mounted state: the state loads asynchronously, so a window
-			// that unlocks the instant it opens (the Firefox pop-out handoff does exactly that) would
-			// see an empty map, assume no platform key, and try the wrong rpID first.
-			const storedLabels =
-				(await storage.getMeta<Record<string, StoredKeyLabel>>(WEBAUTHN_KEY_LABELS_PREF)) ?? {};
+			// in another vault cost this one an extra prompt. `storedLabels` comes from readKeyLabels.
 			const hasPlatformKey = describeWebauthnKeys(slots, storedLabels, bytesToBase64).some(
 				(k) => k.kind === "platform",
 			);
 
 			// Slots carry their salts, so whichever key is tapped answers with its own: one prompt.
-			return getPrfSecretAcrossRpIds(slots, slots[0]!.salt, unlockRpIdOrder(hasPlatformKey));
+			return getPrfSecretAcrossRpIds(
+				slots,
+				slots[0]!.salt,
+				unlockRpIdOrder(hasPlatformKey),
+				userVerification,
+				pin,
+			);
 		},
+		[],
+	);
+
+	/**
+	 * The labels pref as stored now. Not the mounted state: that loads asynchronously, so a window
+	 * that unlocks the instant it opens (the Firefox pop-out handoff does exactly that) would see an
+	 * empty map, assume no platform key, try the wrong rpID first, and ask the wrong way.
+	 */
+	const readKeyLabels = useCallback(
+		async () =>
+			(await storage.getMeta<Record<string, StoredKeyLabel>>(WEBAUTHN_KEY_LABELS_PREF)) ?? {},
 		[storage],
 	);
 
+	/** Record how a key answered on a label that does not say yet. Never overwrites a recorded
+	 * value, and never invents a label for a slot this device did not add. */
+	const backfillKeyUv = useCallback(
+		async (slotIdB64: string, uv: boolean) => {
+			const labels = await readKeyLabels();
+			const existing = labels[slotIdB64];
+			if (!existing || existing.uv !== undefined) return;
+			const next = { ...labels, [slotIdB64]: { ...existing, uv } };
+			await storage.setMeta(WEBAUTHN_KEY_LABELS_PREF, next);
+			setWebauthnKeyLabels(next);
+		},
+		[readKeyLabels, storage],
+	);
+
 	/** Unlock via a registered security key: one tap, whichever key it is. */
-	const unlockWithWebauthnKey = useCallback(async () => {
-		setError(null);
-		let slots: WebauthnSlot[];
-		try {
-			const { blob } = await readDecodedBlob();
-			slots = findWebauthnSlots(blob);
-		} catch (e) {
-			console.error("[vault] failed to read vault blob:", e);
-			throw new Error(t`Couldn't open this vault. The file may be missing or unreadable.`);
-		}
-		if (slots.length === 0) {
-			throw new Error(t`No security key registered on this vault.`);
-		}
+	const unlockWithWebauthnKey = useCallback(
+		async (opts: { pin?: string } = {}) => {
+			setError(null);
+			let slots: WebauthnSlot[];
+			try {
+				const { blob } = await readDecodedBlob();
+				slots = findWebauthnSlots(blob);
+			} catch (e) {
+				console.error("[vault] failed to read vault blob:", e);
+				throw new Error(t`Couldn't open this vault. The file may be missing or unreadable.`);
+			}
+			if (slots.length === 0) {
+				throw new Error(t`No security key registered on this vault.`);
+			}
 
-		const attempt = await tapAnyWebauthnKey(slots);
-		const used = matchSlotByCredentialId(slots, attempt.rawId);
-		if (!used) {
-			throw new Error(t`Authenticator returned an unknown credential.`);
-		}
+			// Ask the way the keys were added: a key's secret differs with and without its PIN.
+			const storedLabels = await readKeyLabels();
+			const userVerification = unlockUserVerification(
+				slots.map((s) => bytesToBase64(s.slotId)),
+				storedLabels,
+			);
+			const attempt = await tapAnyWebauthnKey(slots, storedLabels, userVerification, opts.pin);
+			const used = matchSlotByCredentialId(slots, attempt.rawId);
+			if (!used) {
+				throw new Error(t`Authenticator returned an unknown credential.`);
+			}
+			const usedId = bytesToBase64(used.slotId);
 
-		await finishWebauthnUnlock(used, attempt.hmacSecret);
-	}, [readDecodedBlob, finishWebauthnUnlock, tapAnyWebauthnKey, t]);
+			try {
+				await finishWebauthnUnlock(used, attempt.hmacSecret);
+				await backfillKeyUv(usedId, attempt.uv);
+			} catch (e) {
+				// An older security key read with its PIN, whose slot holds the no-PIN secret: its owner
+				// set a PIN after adding it. One more touch, without the PIN, on that key alone.
+				const label = storedLabels[usedId];
+				// Not only an unrecorded key: one pinned to uv: false is asked "preferred" as soon as the
+				// vault holds another key, and answers with its new PIN just the same.
+				const repairable =
+					REPAIR_WITHOUT_UV &&
+					e instanceof VerifierMismatchError &&
+					attempt.uv &&
+					label !== undefined &&
+					label.uv !== true &&
+					(label.kind ?? "securityKey") === "securityKey";
+				if (!repairable) throw e;
+				const retry = await getPrfSecretAcrossRpIds(
+					[used],
+					used.salt,
+					[attempt.rpId],
+					"discouraged",
+					opts.pin,
+				);
+				await finishWebauthnUnlock(used, retry.hmacSecret);
+				await backfillKeyUv(usedId, retry.uv);
+			}
+		},
+		[readDecodedBlob, readKeyLabels, finishWebauthnUnlock, tapAnyWebauthnKey, backfillKeyUv, t],
+	);
 
 	/**
 	 * Prove possession of a registered key (a tap) without touching lock state.
@@ -1444,12 +1563,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		const slots = findWebauthnSlots(blob);
 		if (slots.length === 0) return false;
 		try {
-			const attempt = await tapAnyWebauthnKey(slots);
+			// No secret is needed here, so a touch alone must not count as verified: leave it to the
+			// key, as a confirm-it's-you prompt always did.
+			const attempt = await tapAnyWebauthnKey(slots, await readKeyLabels(), "preferred");
 			return matchSlotByCredentialId(slots, attempt.rawId) !== null;
 		} catch {
 			return false;
 		}
-	}, [readDecodedBlob, tapAnyWebauthnKey]);
+	}, [readDecodedBlob, readKeyLabels, tapAnyWebauthnKey]);
 
 	/**
 	 * Register a new security key against the unlocked vault. Requires the vault
@@ -1457,14 +1578,24 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 	 * get() to read the PRF secret, unless the key supports one-tap hmac-secret-mc.
 	 */
 	const registerWebauthnKey = useCallback(
-		async (label: string, kind: WebauthnKeyKind = "securityKey") => {
+		async (
+			label: string,
+			kind: WebauthnKeyKind = "securityKey",
+			opts: { pin?: string; newPin?: string } = {},
+		) => {
 			setError(null);
 			if (await crypto.isLocked()) {
 				throw new Error(t`Unlock the vault before adding a key.`);
 			}
 
-			const { credentialId, salt, hmacSecret, synced } = await createPrfCredential(label, {
+			// The keys this vault already has: one of them is refused rather than added twice.
+			const exclude = findWebauthnSlots((await readDecodedBlob()).blob).map(
+				(slot) => slot.credentialId,
+			);
+			const { credentialId, salt, hmacSecret, synced, uv } = await createPrfCredential(label, {
 				kind,
+				...opts,
+				exclude,
 			});
 
 			const slotIdB64 = await crypto.generateSlotId();
@@ -1496,6 +1627,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 				addedAt: Date.now(),
 				kind,
 				synced,
+				uv,
 			};
 			await storage.setMeta(WEBAUTHN_KEY_LABELS_PREF, labels);
 
@@ -2520,6 +2652,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		removeWaitingDevice,
 		letInWaitingDevice,
 		ensureOwnEntrySigned,
+		retireStaleSelves,
 		ensureGroupAdmission,
 		changeGroupPassword,
 		joinHandshake,
@@ -2743,6 +2876,37 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			console.warn("[vault] roster signature backfill failed; will retry on next unlock:", e);
 		});
 	}, [isLocked, activeId, ensureOwnEntrySigned]);
+
+	// A desktop or phone keeps one key for every vault, so one that left a group and joined it again
+	// sits in the roster twice, both rows "This device". Retire the old row once the vault is open,
+	// and give the current one the name the old one had if it has none. Once per vault per context,
+	// as above; a failure drops the mark so the next unlock retries.
+	const tidiedVaultsRef = useRef<Set<string>>(new Set());
+	const vaultOpen = !isLocked && loadedVault === vaultKey(activeId);
+	useEffect(() => {
+		if (!vaultOpen || !activeId) return;
+		if (tidiedVaultsRef.current.has(activeId)) return;
+		tidiedVaultsRef.current.add(activeId);
+		void (async () => {
+			const inUse = new Set<string>();
+			for (const v of vaults) {
+				if (v.id === activeId) continue;
+				const id = await storage.getMeta<string>(syncKeyFor(DEVICE_ID_KEY, v.id));
+				if (id) inUse.add(id);
+			}
+			const retired = await retireStaleSelves(inUse);
+			if (retired.length === 0) return;
+			const ownId = await storage.getMeta<string>(syncKey(DEVICE_ID_KEY));
+			const settings = vaultStateRef.current.settings;
+			const name = retired.map((d) => givenDeviceName(settings, d.id)).find(Boolean);
+			if (ownId && name && !givenDeviceName(settings, ownId)) {
+				await writeSetting(deviceNameKey(ownId), name);
+			}
+		})().catch((e) => {
+			tidiedVaultsRef.current.delete(activeId);
+			console.warn("[vault] retiring this device's old roster row failed; next unlock retries:", e);
+		});
+	}, [vaultOpen, activeId, vaults, storage, syncKey, retireStaleSelves, writeSetting]);
 
 	// Setup-flow join: create a NEW vault from a pairing code, then run joinGroup in that vault's
 	// context. The join's device identity + blob are active-vault-scoped, so the new vault must be

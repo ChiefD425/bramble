@@ -141,6 +141,18 @@ describe("normalizeEntryData — Zod tripwire", () => {
 		expect(consoleError).not.toHaveBeenCalled();
 	});
 
+	// A type a newer build made is expected, not a write bug: it stays quiet and stays whole.
+	it("stays quiet about a type this build doesn't know, and keeps it whole", () => {
+		const identity = {
+			type: "identity",
+			name: "P",
+			person: { first: "A" },
+			birthday: "1990-08-23",
+		};
+		expect(normalizeEntryData({ ...identity })).toEqual(identity);
+		expect(consoleError).not.toHaveBeenCalled();
+	});
+
 	it("logs a shape-only warning when the entry is malformed", () => {
 		normalizeEntryData({
 			type: "login",
@@ -279,5 +291,39 @@ describe("entryDataSchema: SSH key fields", () => {
 	it("refuses hosts that aren't a list of text", () => {
 		expect(entryDataSchema.safeParse({ ...key, hosts: "github.com" }).success).toBe(false);
 		expect(entryDataSchema.safeParse({ ...key, hosts: [1] }).success).toBe(false);
+	});
+});
+
+describe("identity entries", () => {
+	const full = {
+		type: "identity",
+		name: "Personal",
+		person: { title: "Dr", first: "Ada", middle: "K", last: "Lovelace" },
+		email: "ada@example.com",
+		phone: "+44 20 7946 0000",
+		company: "Analytical Engines",
+		address: {
+			street: "12 St James's Square\nFlat 2",
+			city: "London",
+			region: "Greater London",
+			postalCode: "SW1Y 4JH",
+			country: "GB",
+		},
+		birthday: "1815-12-10",
+	};
+
+	it("validates every field", () => {
+		expect(entryDataSchema.safeParse(full).success).toBe(true);
+		expect(entryDataSchema.safeParse({ type: "identity", name: "Empty" }).success).toBe(true);
+	});
+
+	it("keeps a subfield a later build adds to the address or the name", () => {
+		const later = {
+			...full,
+			address: { ...full.address, district: "St James's" },
+			person: { ...full.person, suffix: "Jr" },
+		};
+		expect(entryDataSchema.safeParse(later).success).toBe(true);
+		expect(normalizeEntryData({ ...later })).toEqual(later);
 	});
 });

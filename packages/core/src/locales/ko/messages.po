@@ -73,6 +73,11 @@ msgstr "{0, plural, one {백업되지 않음: 첨부 파일 #개가 아직 이 �
 msgid "{0, plural, one {This backup has # attachment, which Bramble can't store on this device yet. Keep the backup file, which still has it.} other {This backup has # attachments, which Bramble can't store on this device yet. Keep the backup file, which still has them.}}"
 msgstr "{0, plural, one {이 백업에는 Bramble이 아직 이 기기에 저장할 수 없는 첨부 파일 #개가 있습니다. 해당 파일이 계속 들어 있는 백업 파일을 보관하세요.} other {이 백업에는 Bramble이 아직 이 기기에 저장할 수 없는 첨부 파일 #개가 있습니다. 해당 파일이 계속 들어 있는 백업 파일을 보관하세요.}}"
 
+#. placeholder {0}: e.attemptsLeft
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "{0, plural, one {Wrong PIN. # try left.} other {Wrong PIN. # tries left.}}"
+msgstr "{0, plural, one {잘못된 PIN입니다. #회 남음.} other {잘못된 PIN입니다. #회 남음.}}"
+
 #. placeholder {0}: fingerprint(publicKey)
 #. placeholder {1}: formatDate(addedAt)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -241,6 +246,10 @@ msgstr "{moving, plural, one {항목 #개 보관?} other {항목 #개 보관?}}"
 msgid "{moving, plural, one {Restore # entry?} other {Restore # entries?}}"
 msgstr "{moving, plural, one {항목 #개 복원?} other {항목 #개 복원?}}"
 
+#: packages/core/src/app/screens/Import/util/count-line.tsx
+msgid "{n, plural, one {# Identity} other {# Identities}}"
+msgstr "{n, plural, one {#개 신원} other {#개 신원}}"
+
 #: packages/core/src/app/bulk-actions/delete.tsx
 msgid "{passkeys, plural, one {# passkey is stored on these entries and is deleted with them.} other {# passkeys are stored on these entries and are deleted with them.}}"
 msgstr "{passkeys, plural, one {패스키 #개가 이 항목들에 저장되어 있으며 항목과 함께 삭제됩니다.} other {패스키 #개가 이 항목들에 저장되어 있으며 항목과 함께 삭제됩니다.}}"
@@ -393,10 +402,8 @@ msgid "A server you're connected to with ssh -A wants to see and use your keys u
 msgstr "ssh -A로 연결된 서버가 Bramble이 잠길 때까지 사용자의 SSH 키를 확인하고 사용하려고 합니다."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid ""
-"A small Bramble mark appears in the field. Click it to see saved logins."
-msgstr ""
-"A small Bramble mark appears in the field. Click it to see saved logins."
+msgid "A small Bramble mark appears in the field. Click it to see saved logins."
+msgstr "A small Bramble mark appears in the field. Click it to see saved logins."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "A token is at least 16 letters, digits, dashes or underscores"
@@ -495,6 +502,10 @@ msgstr "호스트 추가"
 msgid "Add it for me"
 msgstr "대신 추가"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Add key"
+msgstr "키 추가"
+
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "Add New"
 msgstr "새로 추가"
@@ -569,9 +580,26 @@ msgstr "Bramble을 사용해 사이트에서 패스키를 생성하면 추가됩
 msgid "Adding a device needs a master password"
 msgstr "기기를 추가하려면 마스터 비밀번호가 필요합니다."
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+#~ msgid "Adding a key asks for its PIN and one touch."
+#~ msgstr "키를 추가하면 PIN과 한 번의 터치가 필요합니다."
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#~ msgid "Adding a security key takes two taps: one to create the key, then one to unlock its secret."
+#~ msgstr "보안 키를 추가하려면 두 번 탭해야 합니다. 한 번은 키를 만들 때, 한 번은 비밀을 잠금 해제할 때입니다."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Adding…"
 msgstr "추가하는 중…"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "address"
+msgstr "주소"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Address"
+msgstr "주소"
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Adds {desktopName} next to {browserName}. Switch between them from the vault menu."
@@ -712,6 +740,7 @@ msgid "Approve only if your browser shows the same symbols."
 msgstr "브라우저에 동일한 기호가 표시될 때만 승인하세요."
 
 #: packages/core/src/app/bulk-actions/archive.tsx
+#: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Archive"
 msgstr "보관"
@@ -720,6 +749,7 @@ msgstr "보관"
 msgid "Archive entry"
 msgstr "항목 보관"
 
+#: packages/core/src/app/routes/VaultHomeRoute.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Archived"
 msgstr "보관됨"
@@ -817,9 +847,17 @@ msgstr "인증자가 알 수 없는 자격 증명을 반환했습니다."
 msgid "Auto-lock timeout"
 msgstr "자동 잠금 시간"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Auto-renew stopped: your card was declined"
+msgstr "자동 갱신이 중단되었습니다: 카드가 거절되었습니다"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Auto-submit after fill"
 msgstr "자동 완성 후 자동 제출"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Autofill menu rows"
+msgstr "자동 채우기 메뉴 행"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Autofill on web pages"
@@ -918,6 +956,10 @@ msgstr "생체 인식 잠금 해제"
 msgid "Biometric unlock isn't available on this device."
 msgstr "이 기기에서는 생체 인식 잠금 해제를 사용할 수 없습니다."
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Birthday"
+msgstr "생일"
+
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
 msgid "Block now"
 msgstr "지금 차단"
@@ -941,6 +983,10 @@ msgstr "Bramble {version} 버전을 사용할 수 있습니다. 업데이트하�
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Bramble asks every time a key is used, even while unlocked."
 msgstr "Bramble은 잠금 해제 상태에서도 키를 사용할 때마다 확인을 요청합니다."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Bramble can't open your security key. See Security keys on Linux in the help."
+msgstr "Bramble이 보안 키를 열 수 없습니다. 도움말에서 \"Security keys on Linux\"를 참조하세요."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Bramble can't read it"
@@ -973,6 +1019,10 @@ msgstr "Bramble이 ~/.ssh/bramble에 파일을 쓰지 못했습니다."
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #~ msgid "Bramble Desktop holds your Touch ID key, so the master password stays on."
 #~ msgstr "Bramble Desktop이 Touch ID 키를 보관하므로 마스터 비밀번호가 계속 활성화되어 있습니다."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Bramble Desktop only adds security keys. Try again and choose Security key."
+msgstr "Bramble Desktop에서는 보안 키만 추가할 수 있습니다. 다시 시도한 후 보안 키를 선택하세요."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Bramble doesn't support its size or settings"
@@ -1090,6 +1140,10 @@ msgstr "메일함에 연결할 수 없습니다. 곧 다시 시도합니다"
 msgid "Can't save this code"
 msgstr "이 코드를 저장할 수 없습니다."
 
+#: packages/core/src/app/entry-modes/unknown.tsx
+msgid "Can't show this entry"
+msgstr "이 항목을 표시할 수 없습니다"
+
 #. placeholder {0}: k.name
 #. placeholder {1}: problem[k.reason]
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
@@ -1112,6 +1166,7 @@ msgstr "{0} 사용할 수 없습니다: {1}"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
@@ -1165,6 +1220,10 @@ msgstr "동기화되기 전에 두 기기에서 변경됨"
 #: packages/core/src/hooks/useVault.tsx
 msgid "Changing the key isn't available here for a vault with attachments."
 msgstr "첨부 파일이 있는 보관함에서는 여기서 키를 변경할 수 없습니다."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Characters"
+msgstr "문자"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Check"
@@ -1276,6 +1335,10 @@ msgstr "암호화된 백업을 저장할 위치를 선택하십시오. Bramble�
 msgid "Choose..."
 msgstr "선택..."
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "City"
+msgstr "도시"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Clear after"
 msgstr "일정 시간 후 지우기"
@@ -1365,6 +1428,10 @@ msgstr "쉼표(,)"
 msgid "Compact"
 msgstr "간결하게"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Company"
+msgstr "회사"
+
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Compare versions"
 msgstr "버전 비교"
@@ -1407,6 +1474,10 @@ msgstr "잠금 해제 시 패스키 한 번 확인"
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Confirm password"
 msgstr "비밀번호 확인"
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Confirm PIN"
+msgstr "PIN 확인"
 
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 msgid "Confirm with your key"
@@ -1624,6 +1695,10 @@ msgstr "데스크톱 앱에 연결할 수 없습니다."
 msgid "Could not sync with the desktop app."
 msgstr "데스크톱 앱과 동기화할 수 없습니다."
 
+#: packages/core/src/app/routes/VaultHomeRoute.tsx
+msgid "Couldn't archive this entry. Try again."
+msgstr "이 항목을 보관하지 못했습니다. 다시 시도해 주세요."
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Couldn't check for breaches"
 msgstr "유출 여부를 확인할 수 없습니다"
@@ -1666,6 +1741,10 @@ msgstr "제거하지 못했습니다. 변경되었으니 다시 확인하세요.
 msgid "Couldn't restore this backup."
 msgstr "이 백업을 복원할 수 없습니다."
 
+#: packages/core/src/app/routes/VaultHomeRoute.tsx
+msgid "Couldn't restore this entry. Try again."
+msgstr "이 항목을 복원하지 못했습니다. 다시 시도해 주세요."
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Couldn't save the 2FA code. Try again."
 msgstr "2FA 코드를 저장하지 못했습니다. 다시 시도해 주세요."
@@ -1698,6 +1777,14 @@ msgstr "파일에 기록할 수 없습니다."
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Couldn't write to the vault."
 msgstr "보관함에 기록할 수 없습니다."
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Country or region"
+msgstr "국가/지역"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "County"
+msgstr "군"
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Create a new vault alongside your existing ones, with its own master password."
@@ -1932,6 +2019,7 @@ msgstr "후원하기"
 msgid "Donate on Ko-fi"
 msgstr "Ko-fi에서 후원하기"
 
+#: packages/core/src/app/entry-modes/DetailField.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
@@ -1985,10 +2073,6 @@ msgstr "다운로드 중…"
 msgid "Downloads and restarts Bramble. Your vault is untouched."
 msgstr "Bramble을 다운로드하고 다시 시작합니다. 보관함은 변경되지 않습니다."
 
-#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
-msgid "Autofill menu rows"
-msgstr "자동 채우기 메뉴 행"
-
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "DSA keys aren't supported"
 msgstr "DSA 키는 지원되지 않습니다."
@@ -2027,6 +2111,14 @@ msgstr "항목 편집"
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Elephant"
 msgstr "코끼리"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "email"
+msgstr "이메일"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Email"
+msgstr "이메일"
 
 #: packages/core/src/app/routes/GeneratorRoute.tsx
 msgid "Email alias"
@@ -2143,6 +2235,12 @@ msgstr "로그인하는 사이트가 아닌 Nextcloud WebDAV 주소를 입력하
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Enter your recovery code to unlock. After signing in, generate a new one in Settings."
 #~ msgstr "복구 코드를 입력하여 잠금 해제하세요. 로그인한 후 설정에서 새 복구 코드를 생성하세요."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Enter your security key's PIN."
+msgstr "보안 키 PIN을 입력하십시오."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Enter your WebDAV address and an app password for your account."
@@ -2284,6 +2382,10 @@ msgstr "지문"
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Fire"
 msgstr "불"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "First name"
+msgstr "이름"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Fish"
@@ -2506,6 +2608,10 @@ msgstr "저장했습니다"
 msgid "I've saved it, continue"
 msgstr "저장했습니다. 계속하십시오"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Identity"
+msgstr "신원"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "If the site asks for a code to finish setting up, enter this one."
 msgstr "설정을 완료하기 위해 사이트에서 코드를 요청하면 이 코드를 입력하세요."
@@ -2591,6 +2697,10 @@ msgstr "이 백업의 마스터 비밀번호가 올바르지 않습니다."
 msgid "Increase contrast"
 msgstr "대비 증가"
 
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Insert your security key"
+msgstr "보안 키를 삽입하십시오."
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. It will run again next time you open Bramble."
 msgstr "중단됨: 이 백업이 확인되기 전에 Bramble이 종료되었습니다. 다음에 Bramble을 열면 다시 실행됩니다."
@@ -2634,6 +2744,10 @@ msgstr "기울임꼴"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "item"
+msgstr "항목"
+
+#: packages/core/src/app/entry-modes/unknown.tsx
+msgid "Item"
 msgstr "항목"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
@@ -2738,6 +2852,10 @@ msgstr "키"
 msgid "Key file (optional)"
 msgstr "키 파일(선택 사항)"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Key name (optional)"
+msgstr "키 이름(선택 사항)"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Keyboard suggestions"
 msgstr "키보드 추천"
@@ -2745,6 +2863,10 @@ msgstr "키보드 추천"
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Language"
 msgstr "언어"
+
+#: packages/core/src/app/entry-modes/DetailField.tsx
+msgid "Large type"
+msgstr "큰 글씨"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Last 10"
@@ -2771,6 +2893,10 @@ msgstr "마지막 백업: {0}"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Last complete backup {0}"
 msgstr "마지막 전체 백업: {0}"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Last name"
+msgstr "성"
 
 #. placeholder {0}: formatAgo(lastSynced)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -2956,6 +3082,10 @@ msgstr "기본으로 설정"
 msgid "Make text larger or smaller than your system's"
 msgstr "시스템보다 텍스트를 크거나 작게 조절"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Manage auto-renew"
+msgstr "자동 갱신 관리"
+
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
@@ -2999,6 +3129,10 @@ msgstr "메타데이터 유지됨: 파일이 서명되어 있습니다."
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Metadata kept: this file type isn't supported yet."
 msgstr "메타데이터 유지됨: 이 파일 형식은 아직 지원되지 않습니다."
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Middle name"
+msgstr "중간 이름"
 
 #: packages/core/src/app/screens/Settings/components/MiscSection.tsx
 msgid "Misc"
@@ -3060,7 +3194,12 @@ msgstr "버섯"
 msgid "My other devices already use it"
 msgstr "다른 기기에서 이미 사용 중입니다"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "name"
+msgstr "이름"
+
 #: packages/core/src/app/entry-modes/card.tsx
+#: packages/core/src/app/entry-modes/identity.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
@@ -3079,6 +3218,10 @@ msgstr "키 이름(선택 사항)"
 msgid "Name Z-A"
 msgstr "이름 Z-A"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Name, address, phone and email"
+msgstr "이름, 주소, 전화 및 이메일"
+
 #: packages/core/src/app/screens/CreateEntry/EntryForm.tsx
 msgid "New {modeLabel}"
 msgstr "새 {modeLabel}"
@@ -3090,6 +3233,10 @@ msgstr "새 로그인"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "New password"
 msgstr "새 비밀번호"
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "New PIN"
+msgstr "새 PIN"
 
 #. placeholder {0}: formatIn(retryIn)
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -3166,6 +3313,7 @@ msgid "No vault is selected."
 msgstr "선택된 볼트가 없습니다."
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
+#: packages/core/src/app/entry-modes/identity.tsx
 msgid "None"
 msgstr "없음"
 
@@ -3176,6 +3324,10 @@ msgstr "선택한 항목 중 이 태그가 있는 항목이 없습니다."
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "None of your connected devices has it yet."
 msgstr "연결된 기기 중 어디에도 아직 이 항목이 없습니다."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "None of your keys answered. Try again, or use your master password."
+msgstr "보안 키 중 어느 것도 응답하지 않았습니다. 다시 시도하거나 마스터 비밀번호를 사용하십시오."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Nostr relay URL"
@@ -3222,12 +3374,14 @@ msgid "Not using the mailbox"
 msgstr "메일함 사용 안 함"
 
 #: packages/core/src/app/entry-modes/card.tsx
+#: packages/core/src/app/entry-modes/identity.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Notes"
 msgstr "메모"
 
 #: packages/core/src/app/entry-modes/card.tsx
+#: packages/core/src/app/entry-modes/identity.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Notes (optional)"
@@ -3238,10 +3392,8 @@ msgid "Nothing is archived. Archived items are kept here, out of autofill."
 msgstr "보관된 항목이 없습니다. 보관된 항목은 자동 완성에서 제외되어 여기에 보관됩니다."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid ""
-"Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
-msgstr ""
-"Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
+msgid "Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
+msgstr "Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
 
 #: packages/core/src/app/screens/Import/util/count-line.tsx
 msgid "Nothing to import"
@@ -3319,6 +3471,10 @@ msgstr "Face ID 또는 지문만 잠금을 해제할 수 있습니다. 얼굴 �
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "자체 호스팅 {0}에만 사용됩니다. 비워 두면 호스팅 서비스를 이용합니다."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Only used to add the key. Bramble never stores it."
+msgstr "키를 추가할 때만 사용됩니다. Bramble은 절대 저장하지 않습니다."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only your Apple Watch can unlock."
@@ -3616,6 +3772,14 @@ msgstr "마침표(.)"
 msgid "Permission needed"
 msgstr "권한 필요"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "phone"
+msgstr "전화"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Phone"
+msgstr "전화"
+
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Pick a master password to protect your vault."
 msgstr "보관함을 보호할 마스터 비밀번호를 설정하세요"
@@ -3644,6 +3808,10 @@ msgstr "핀"
 msgid "PIN"
 msgstr "PIN"
 
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "PIN not used. Add this key again to use its PIN."
+msgstr "PIN이 사용되지 않았습니다. 이 키를 다시 추가하여 PIN을 사용하십시오."
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Pizza"
 msgstr "피자"
@@ -3659,6 +3827,14 @@ msgstr "다른 기기에 표시된 코드에 카메라를 비추세요"
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Popout to window to attach files"
 msgstr "파일 �부를 위해 창으로 분리"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Postal code"
+msgstr "우편번호"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Postcode"
+msgstr "우편번호"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Posting is paused for this account"
@@ -3699,6 +3875,10 @@ msgstr "제공자"
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Provider default"
 msgstr "기본 제공자"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Province"
+msgstr "도"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Public / private key pair"
@@ -3770,9 +3950,14 @@ msgstr "다시 연결"
 #~ msgid "Recovery code is incorrect"
 #~ msgstr "복구 코드가 올바르지 않습니다."
 
+#: packages/core/src/app/entry-modes/identity.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
 msgstr "지역"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Registering with this device takes one tap."
+msgstr "이 기기로 등록하는 데는 한 번의 탭이 필요합니다."
 
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Registering with this device takes one tap. A security key takes two: one to create the key, then one to unlock its secret."
@@ -3785,6 +3970,10 @@ msgstr "거부"
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Reload"
 msgstr "다시 불러오기"
+
+#: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
+msgid "Remember this password, then save the emergency code on the next screen. They're the only ways into your vault."
+msgstr "이 비밀번호를 기억한 후, 다음 화면에서 비상 코드를 저장하십시오. 이 두 가지는 보관함에 들어갈 수 있는 유일한 방법입니다."
 
 #: packages/core/src/app/screens/Settings/components/SupportSection.tsx
 msgid "Remind me every two weeks"
@@ -3872,6 +4061,10 @@ msgstr "제거 중…"
 msgid "Rename {0}"
 msgstr "{0} 이름 변경"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Renews on {on} for {amount} plus tax"
+msgstr "{on}에 {amount} + 세금으로 갱신됩니다"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Replace"
 msgstr "교체"
@@ -3927,6 +4120,7 @@ msgid "Resolve sync conflicts first, or keep a copy here."
 msgstr "동기화 충돌을 먼저 해결하거나 여기에 복사본을 보관하십시오."
 
 #: packages/core/src/app/bulk-actions/archive.tsx
+#: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore"
 msgstr "복원"
@@ -3956,6 +4150,10 @@ msgstr "백업에서 복원"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Restore vault"
 msgstr "볼트 복원"
+
+#: packages/core/src/app/routes/VaultHomeRoute.tsx
+msgid "Restored"
+msgstr "복원됨"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -4045,6 +4243,10 @@ msgstr "{modeLabel} 저장"
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Save a .kdbx you can open in KeePassXC or any KeePass app, under a password you pick."
 msgstr "KeePassXC 또는 모든 KeePass 앱에서 열 수 있는 .kdbx 파일을 선택한 비밀번호로 저장합니다."
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Save a card"
+msgstr "카드 저장"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Save an encrypted .bramble copy of your vault. It still needs your master password to open."
@@ -4209,8 +4411,18 @@ msgstr "보안 메모"
 msgid "Security"
 msgstr "보안"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Security key"
+msgstr "보안 키"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Security key PIN"
+msgstr "보안 키 PIN"
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Security keys"
 msgstr "보안 키"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
@@ -4319,13 +4531,23 @@ msgstr "설정"
 msgid "Settings sections"
 msgstr "설정 섹션"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Share"
+msgstr "공유"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Shortcut only"
 msgstr "단축키만"
 
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Show"
 msgstr "표시"
+
+#. placeholder {0}: label.toLowerCase()
+#: packages/core/src/app/entry-modes/DetailField.tsx
+msgid "Show {0} in large type"
+msgstr "{0} 크게 보기"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Show a save / update card in the corner of the page when you sign in with credentials Bramble doesn't have."
@@ -4413,6 +4635,10 @@ msgstr "로그인"
 msgid "Sign in and Bramble stores encrypted backups in its own {name} folder. Only ciphertext is uploaded, so {name} can't read anything in your vault."
 msgstr "로그인하면 Bramble이 자체 {name} 폴더에 암호화된 백업을 저장합니다. 업로드되는 것은 암호문뿐이므로 {name}에서는 보관함의 어떤 내용도 읽을 수 없습니다."
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Site name"
+msgstr "사이트 이름"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Sites you've muted"
 msgstr "음소거한 사이트"
@@ -4491,6 +4717,10 @@ msgstr "로그인 시 시작"
 msgid "Start Bramble at login"
 msgstr "로그인 시 Bramble 시작"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "State"
+msgstr "주"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Stays unlocked until you lock it or quit Bramble. The key is only kept in memory, so the next start asks once."
 msgstr "잠그거나 Bramble을 종료할 때까지 잠금 해제 상태가 유지됩니다. 키는 메모리에만 보관되므로 다음 시작 시 한 번만 묻습니다."
@@ -4536,6 +4766,10 @@ msgstr "민감한 텍스트 저장"
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Strawberry"
 msgstr "딸기"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Street address"
+msgstr "도로명 주소"
 
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
 msgid "Strength"
@@ -4840,6 +5074,10 @@ msgstr "이 파일에 새로 추가된 항목은 첨부 파일뿐이며, 이 브
 msgid "The other version"
 msgstr "다른 버전"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "The PINs don't match."
+msgstr "PIN이 일치하지 않습니다."
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"
 msgstr "저장된 암호로 열 수 없습니다."
@@ -4877,8 +5115,8 @@ msgid "Theme"
 msgstr "테마"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
-msgid "There's no vendor reset. Memorize this password and keep the emergency code you'll get next somewhere safe. If you lose both, your vault can't be recovered."
-msgstr "공급업체 초기화는 없습니다. 이 비밀번호를 외우고 다음에 받게 될 비상 코드를 안전한 곳에 보관하세요. 둘 다 잃어버리면 저장소를 복구할 수 없습니다."
+#~ msgid "There's no vendor reset. Memorize this password and keep the emergency code you'll get next somewhere safe. If you lose both, your vault can't be recovered."
+#~ msgstr "공급업체 초기화는 없습니다. 이 비밀번호를 외우고 다음에 받게 될 비상 코드를 안전한 곳에 보관하세요. 둘 다 잃어버리면 저장소를 복구할 수 없습니다."
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 #~ msgid "There's no vendor reset. Memorize this password and keep the recovery code you'll get next somewhere safe. If you lose both, your vault can't be recovered."
@@ -5099,6 +5337,26 @@ msgstr "이 파일에는 {0} {noun}이(가) 들어 있었지만 지원되는 형
 msgid "This file is too large to import ({sizeMb} MB; max {MAX_IMPORT_FILE_MB} MB)."
 msgstr "이 파일은 너무 커서 가져올 수 없습니다({sizeMb}MB, 최대 {MAX_IMPORT_FILE_MB}MB)."
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "This key has a PIN now. Enter it to add the key."
+msgstr "이 키에는 이제 PIN이 있습니다. 키를 추가하려면 PIN을 입력하십시오."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "This key has no PIN yet."
+msgstr "이 키에는 아직 PIN이 없습니다."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "This key has no PIN yet. Choose one."
+msgstr "이 키에는 아직 PIN이 없습니다. 하나를 선택하십시오."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "This key is already added."
+msgstr "이 키는 이미 추가되었습니다."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "This key's PIN is blocked. Reset the key to use it again."
+msgstr "이 키의 PIN이 차단되었습니다. 다시 사용하려면 키를 재설정하십시오."
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This login has a passkey"
 msgstr "이 로그인에는 패스키가 있습니다."
@@ -5167,6 +5425,7 @@ msgstr "엄지척"
 msgid "Timeout"
 msgstr "시간 초과"
 
+#: packages/core/src/app/entry-modes/identity.tsx
 #: packages/core/src/app/entry-modes/note.tsx
 msgid "Title"
 msgstr "제목"
@@ -5272,6 +5531,18 @@ msgstr "Touch ID 또는 Apple Watch"
 #~ msgid "Touch ID was cancelled."
 #~ msgstr "Touch ID가 취소되었습니다."
 
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Touch the key you want to use"
+msgstr "사용하려는 키를 터치하십시오."
+
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Touch your security key"
+msgstr "보안 키를 터치하십시오."
+
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Touch your security key again"
+msgstr "보안 키를 다시 터치하십시오."
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Train"
 msgstr "기차"
@@ -5344,6 +5615,10 @@ msgstr "연결된 앱 및 API 토큰 아래에서 Masked Email만 선택된 토�
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Underscore (_)"
 msgstr "밑줄(_)"
+
+#: packages/core/src/app/routes/VaultHomeRoute.tsx
+msgid "Undo"
+msgstr "실행 취소"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Unicorn"
@@ -5440,6 +5715,10 @@ msgstr "암호로 잠금 해제"
 #~ msgstr "복구 코드로 잠금 해제"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Unlock with security key"
+msgstr "보안 키로 잠금 해제"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock with Touch ID"
 msgstr "Touch ID로 잠금 해제"
 
@@ -5496,6 +5775,10 @@ msgstr "Bramble의 잠금을 해제하며 로그인에는 사용되지 않습니
 msgid "Unnamed device"
 msgstr "이름 없는 기기"
 
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Unplug your key, plug it back in, and try again."
+msgstr "보안 키를 분리했다가 다시 연결한 후 다시 시도하십시오."
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Unsigned"
 msgstr "서명되지 않음"
@@ -5519,6 +5802,10 @@ msgstr "업데이트 및 재시작"
 #: packages/core/src/app/update-prompt-copy.tsx
 msgid "Update Bramble"
 msgstr "Bramble 업데이트"
+
+#: packages/core/src/app/entry-modes/unknown.tsx
+msgid "Update Bramble to open this"
+msgstr "이 항목을 열려면 Bramble을 업데이트하세요"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Update failed: {error}"
@@ -5558,6 +5845,14 @@ msgstr "이 보관함의 새 키가 있는 기기의 코드를 사용하세요. 
 msgid "Use a different language from your system"
 msgstr "시스템 언어와 다른 언어 사용"
 
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Use a security key like a YubiKey instead of typing your master password."
+msgstr "마스터 비밀번호를 입력하는 대신 YubiKey와 같은 보안 키를 사용하십시오."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Use at least 4 characters."
+msgstr "4자 이상 사용하십시오."
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Use Bramble for every server"
 msgstr "모든 서버에 Bramble 사용"
@@ -5577,6 +5872,10 @@ msgstr "숫자만 사용하십시오."
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 #~ msgid "Use light, dark, or match your system"
 #~ msgstr "라이트, 다크 또는 시스템 설정에 맞춤"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Use master password"
+msgstr "마스터 비밀번호 사용"
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Use only digits, spaces or dashes."
@@ -5799,6 +6098,10 @@ msgstr "{version}의 새로운 기능"
 msgid "When you click a login field"
 msgstr "When you click a login field"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Windows asks for your key's PIN and a touch, twice."
+msgstr "Windows에서 키의 PIN과 터치를 두 번 요청합니다."
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Windows Hello"
 msgstr "Windows Hello"
@@ -5812,12 +6115,17 @@ msgid "Word aliases include the site's name, which is easier to recognise but te
 msgstr "단어 별칭에는 사이트 이름이 포함되어 알아보기 쉽지만, 주소를 보는 사람이면 누구에게나 사용처가 드러납니다. UUID 별칭은 아무것도 드러내지 않습니다."
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Words"
 msgstr "단어"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "Words are easier to read aloud; characters are shorter."
-msgstr "단어는 소리 내어 읽기 쉽고 문자는 더 짧습니다."
+#~ msgid "Words are easier to read aloud; characters are shorter."
+#~ msgstr "단어는 소리 내어 읽기 쉽고 문자는 더 짧습니다."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Words are easier to read aloud; characters are shorter. A site name, like github@ for GitHub, shows where you used an address, to anyone who sees it."
+msgstr "단어는 소리 내어 읽기가 더 쉽고 문자는 더 짧습니다. GitHub의 경우 github@과 같은 사이트 이름은 이를 확인하는 모든 사람에게 주소를 사용한 곳을 보여 줍니다."
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Working…"
@@ -5826,6 +6134,10 @@ msgstr "작업 중…"
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Write the year as YY or YYYY."
 msgstr "연도를 YY 또는 YYYY로 입력하세요."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Wrong PIN."
+msgstr "잘못된 PIN입니다."
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Year (YY)"
@@ -5917,6 +6229,14 @@ msgstr "생체 인증 등록 정보가 변경되어 이 기기에 저장된 키�
 msgid "Your browser may ask for access to your vault file when you unlock."
 msgstr "잠금을 해제하면 브라우저가 보관함 파일에 대한 접근 권한을 요청할 수 있습니다."
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Your card couldn't be charged. Bramble tries again before your time ends."
+msgstr "카드를 청구할 수 없었습니다. Bramble이 이용 기간이 끝나기 전에 다시 시도합니다."
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Your card needs attention"
+msgstr "카드에 문제가 있습니다"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Your device passcode can also unlock this vault."
 msgstr "기기 암호로도 이 보관함을 잠금 해제할 수 있습니다."
@@ -5936,6 +6256,22 @@ msgstr "비상 코드가 더 이상 작동하지 않게 됩니다. 새 코드는
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Your home folder's path is too long for the agent's socket."
 msgstr "에이전트 소켓에 사용하기에는 홈 폴더 경로가 너무 깁니다."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Your key didn't answer in time. Try again."
+msgstr "키가 제시간에 응답하지 않았습니다. 다시 시도하십시오."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Your key doesn't accept that PIN. Try a longer one."
+msgstr "이 키는 해당 PIN을 허용하지 않습니다. 더 긴 PIN을 시도하십시오."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Your key is still busy. Try again in a moment."
+msgstr "키가 아직 사용 중입니다. 잠시 후 다시 시도하십시오."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Your key keeps this PIN. Bramble never stores it."
+msgstr "키가 이 PIN을 보관합니다. Bramble은 절대 저장하지 않습니다."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Your master password was changed on another device. Change it here too."
@@ -5985,3 +6321,7 @@ msgstr "저장소는 이 기기에만 보관되며 AES-256-GCM으로 암호화�
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and recovery code somewhere safe."
 #~ msgstr "보관함은 이 기기에 AES-256-GCM으로 암호화된 상태로 보관됩니다. 마스터 비밀번호와 복구 코드를 안전한 곳에 보관하십시오."
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "ZIP code"
+msgstr "우편번호"

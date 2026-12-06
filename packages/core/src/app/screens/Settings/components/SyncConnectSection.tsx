@@ -346,6 +346,17 @@ export function SyncConnectSection() {
 		void shell.approveEnrollment?.(false);
 	}, [secondsLeft, approval, shell, setApproval]);
 
+	// Copying or sharing the code keeps the vault unlocked through one trip to another app, until the
+	// invite runs out: the code has to leave somehow, and the lock that leaving brings ends the
+	// invite. Once the code is gone there is nothing to carry.
+	const carryingCode = useCallback(() => {
+		if (inviteExp !== null) shell.keepUnlockedWhileAway?.(inviteExp);
+	}, [shell, inviteExp]);
+	useEffect(() => {
+		if (pairingCode === null) return;
+		return () => shell.keepUnlockedWhileAway?.(0);
+	}, [shell, pairingCode]);
+
 	// Dismissing the UI must stop the host listening too. Not stopSyncSpike, which would also drop
 	// this device's ongoing sync.
 	const closeInvite = useCallback(() => {
@@ -753,10 +764,7 @@ export function SyncConnectSection() {
 
 						<div className="rounded-lg border border-border divide-y divide-border/60">
 							{sortedDevices.map((d: RosterEntry) => (
-								<div
-									key={d.publicKey}
-									className="flex items-center justify-between gap-2 px-3 py-2"
-								>
+								<div key={d.id} className="flex items-center justify-between gap-2 px-3 py-2">
 									<div className="min-w-0 flex-1">
 										{renamingId === d.id ? (
 											<DeviceNameField
@@ -1107,13 +1115,30 @@ export function SyncConnectSection() {
 											onFocus={(e) => e.currentTarget.select()}
 											className={`${inputClass} flex-1 break-all resize-none`}
 										/>
-										<Button
-											variant="secondary"
-											size="sm"
-											onClick={() => void navigator.clipboard?.writeText(pairingCode)}
-										>
-											<Trans>Copy</Trans>
-										</Button>
+										<div className="flex flex-col gap-2">
+											<Button
+												variant="secondary"
+												size="sm"
+												onClick={() => {
+													carryingCode();
+													void navigator.clipboard?.writeText(pairingCode);
+												}}
+											>
+												<Trans>Copy</Trans>
+											</Button>
+											{shell.shareText && (
+												<Button
+													variant="secondary"
+													size="sm"
+													onClick={() => {
+														carryingCode();
+														void shell.shareText?.(pairingCode);
+													}}
+												>
+													<Trans>Share</Trans>
+												</Button>
+											)}
+										</div>
 									</div>
 									{secondsLeft !== null && (
 										<p className="text-xs text-muted-foreground text-center">

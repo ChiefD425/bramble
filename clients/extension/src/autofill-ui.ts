@@ -1,13 +1,9 @@
 // Autofill match list for the extension-origin iframe. Holds no secrets; see
 // docs/autofill.md ("UI isolation"). Self-contained so the bundle stays flat.
 
+import type { SharedColors } from "@core/app/palettes";
 import { html } from "./autofill-ui-template";
-import type { DropdownSkin } from "./content/skin";
 
-// Keep in step with content/skin.ts. Imported as a value it would make Vite hoist skin.ts into a
-// chunk shared with the content script, which loads as a classic script. template-parity.test.ts
-// asserts the two constants stay equal.
-const MAX_RADIUS = 16;
 // A click this soon after the rows appear or move may have been aimed at whatever was there
 // before. The content script enforces the same window for the local renderer; a relayed pick
 // never passes through it, so the UI holds its own.
@@ -33,8 +29,8 @@ type Inbound =
 			// The card already filled elsewhere on this page: rendered with a badge, never
 			// highlighted (Enter belongs to the page's form).
 			carriedId?: string;
-			// Geometry and palette borrowed from the anchor field. See content/skin.ts.
-			skin?: DropdownSkin;
+			// The user's compact density: one-line rows.
+			compact?: boolean;
 			// True only for a fresh open; a filtered re-render stays still.
 			animate?: boolean;
 			// The menu was placed above the field, so it unfolds from the field's top edge.
@@ -46,10 +42,11 @@ type Inbound =
 			more?: boolean;
 			// A trailing "new login" row, under a login field's matches (#213).
 			newLogin?: boolean;
+			// An identity menu's last line: what a pick sends.
+			fills?: string;
 	  }
 	| {
 			type: "RENDER_LOCKED";
-			skin?: DropdownSkin;
 			animate?: boolean;
 			above?: boolean;
 			maxHeight?: number;
@@ -131,6 +128,14 @@ function graphemes(text: string): string[] {
 
 const NAME_SUFFIXES = new Set(["jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"]);
 
+/** Which of the nine avatar colours (.tp-hue-0 to .tp-hue-8) an entry gets: picked from its name,
+ *  so an entry keeps its colour. Twin of content/html/dropdown-item.ts. */
+function hueFor(name: string): number {
+	let hash = 0;
+	for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+	return hash % 9;
+}
+
 /** Uppercase avatar initials from grapheme clusters: first + last significant word, else the
  *  first two graphemes of a single-word name. Twin of content/html/dropdown-item.ts. */
 function initials(name: string): string {
@@ -146,38 +151,43 @@ function initials(name: string): string {
 	return graphemes(firstWord).slice(0, 2).join("").toUpperCase() || "??";
 }
 
-// Colours reference the local --tp-* tokens below, never literals. The tokens mirror the
-// @vault/theme scale (packages/theme/theme.css); this iframe has no Bramble app shell to read a
-// `.dark` class, so light/dark follows the OS via prefers-color-scheme. Byte-identical to the
-// shadow renderer's copy (content/html/dropdown-styles.ts); keep both in sync with theme.css.
+// Colours reference the --tp-* tokens below, never literals: content/html/theme-tokens.ts's block,
+// copied verbatim. Light or dark and the vault's palette follow the popup's Settings > Appearance
+// (followColors). Byte-identical to the shadow renderer's copy (content/html/dropdown-styles.ts).
 const STYLE = `
 		html, body { margin: 0; padding: 0; background: transparent; }
 			:root {
 				color-scheme: light dark;
+			}
+
+			.tp-list {
+				color-scheme: light;
 				--tp-surface: #ffffff; /* --popover */
 				--tp-foreground: oklch(20.5% 0 0); /* --popover-foreground */
-				--tp-muted: oklch(55.6% 0 0); /* --muted-foreground */
+				--tp-muted: oklch(52% 0 0); /* --muted-foreground */
 				--tp-border: oklch(87% 0 0); /* --border */
-				--tp-radius: 16px;
-				--tp-font: system-ui, sans-serif;
+				--tp-primary: oklch(20.5% 0 0); /* --primary */
+				--tp-on-primary: #ffffff; /* --primary-foreground */
 			}
-			@media (prefers-color-scheme: dark) {
-				:root {
-					--tp-surface: oklch(26.9% 0 0);
-					--tp-foreground: oklch(97% 0 0);
-					--tp-muted: oklch(70.8% 0 0);
-					--tp-border: oklch(37.1% 0 0);
-				}
+			.tp-list.tp-dark {
+				color-scheme: dark;
+				--tp-surface: oklch(26.9% 0 0);
+				--tp-foreground: oklch(97% 0 0);
+				--tp-muted: oklch(70.8% 0 0);
+				--tp-border: oklch(37.1% 0 0);
+				--tp-primary: oklch(97% 0 0);
+				--tp-on-primary: oklch(20.5% 0 0);
 			}
 			.tp-list {
 				container-type: inline-size;
 				background: var(--tp-surface);
 				border: 1px solid var(--tp-border);
-				border-radius: var(--tp-radius);
+				border-radius: 8px;
+				/* Kept small and mostly under the card: the iframe renderer clips anything past its box. */
 				box-shadow:
 					0 20px 48px -22px rgba(0, 0, 0, 0.38),
 					0 3px 10px rgba(0, 0, 0, 0.06);
-				font-family: var(--tp-font);
+				font-family: system-ui, sans-serif;
 				font-size: calc(13px * var(--tp-text-scale, 1));
 				color: var(--tp-foreground);
 				text-align: left;
@@ -189,44 +199,32 @@ const STYLE = `
 				overflow-y: auto;
 				overscroll-behavior: contain;
 				margin: 0;
-				padding: 4px;
+				padding: 6px;
 				box-sizing: border-box;
-				transform-origin: top center;
-			}
-			.tp-list.tp-dark {
-				box-shadow:
-					0 24px 56px -20px rgba(0, 0, 0, 0.72),
-					0 3px 10px rgba(0, 0, 0, 0.28);
-			}
-			.tp-list.tp-animate {
-				animation: tp-unfold 0.16s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 			}
 			.tp-item {
 				box-sizing: border-box;
-				padding: 8px 10px;
+				padding: 10px 12px;
 				cursor: pointer !important;
 				display: flex;
 				align-items: center;
-				gap: 10px;
-				border-radius: max(0px, calc(var(--tp-radius) - 4px));
-				transition: background 0.1s ease;
+				gap: 12px;
+				border-radius: 4px;
+				transition: background 0.12s ease;
 				-webkit-tap-highlight-color: transparent;
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-item:hover {
-					background: color-mix(in oklab, var(--tp-foreground) 7%, transparent);
+					background: color-mix(in oklab, var(--tp-foreground) 8%, transparent);
 				}
 			}
-			/* Keyboard navigation has no hover to lean on: the active row gets the same wash and a ring
-			   in the menu's ink, which the skin holds at 4.5:1 or more against the surface. */
+			/* Keyboard navigation has no hover to lean on: the active row gets a stronger wash and a ring
+			   in the menu's ink. */
 			.tp-item.tp-active {
-				background: color-mix(in oklab, var(--tp-foreground) 7%, transparent);
+				background: color-mix(in oklab, var(--tp-foreground) 12%, transparent);
 				outline: 2px solid var(--tp-foreground);
 				outline-offset: -2px;
 			}
-			/* One monogram treatment, tinted from the field's own ink: the avatar the vault list
-			   draws. A per-entry colour put nine fixed hues on a menu that otherwise borrows the
-			   site's palette, and the initials already identify the row. */
 			.tp-avatar {
 				width: 40px;
 				height: 40px;
@@ -236,9 +234,43 @@ const STYLE = `
 				justify-content: center;
 				font-size: calc(15px * var(--tp-text-scale, 1));
 				font-weight: 700;
-				color: var(--tp-muted);
-				background: color-mix(in oklab, var(--tp-foreground) 8%, transparent);
+				color: #fff;
 				flex-shrink: 0;
+				letter-spacing: 0.3px;
+				box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+			}
+			/* An entry's own colour, picked from its name by hueFor so it stays the same. Classes, not a
+			   style attribute: a page's CSP style-src can block an inline style. */
+			.tp-hue-0 {
+				background: #7C3AED;
+			}
+			.tp-hue-1 {
+				background: #2563EB;
+			}
+			.tp-hue-2 {
+				background: #0E7490;
+			}
+			.tp-hue-3 {
+				background: #047857;
+			}
+			.tp-hue-4 {
+				background: #4D7C0F;
+			}
+			.tp-hue-5 {
+				background: #A16207;
+			}
+			.tp-hue-6 {
+				background: #C2410C;
+			}
+			.tp-hue-7 {
+				background: #DC2626;
+			}
+			.tp-hue-8 {
+				background: #DB2777;
+			}
+			.tp-avatar-locked {
+				background: color-mix(in oklab, var(--tp-foreground) 10%, transparent);
+				color: var(--tp-muted);
 			}
 			.tp-avatar-locked svg {
 				width: 20px;
@@ -284,12 +316,12 @@ const STYLE = `
 			}
 			.tp-badge {
 				font-size: calc(11px * var(--tp-text-scale, 1));
-				font-weight: 500;
+				font-weight: 600;
 				letter-spacing: 0.2px;
 				padding: 3px 8px;
 				border-radius: 999px;
-				color: var(--tp-foreground);
-				background: color-mix(in oklab, var(--tp-foreground) 7%, transparent);
+				color: var(--tp-muted);
+				background: color-mix(in oklab, var(--tp-foreground) 10%, transparent);
 				transition: opacity 0.08s ease;
 			}
 			/* The trailing slot. The carried badge and the open action share one cell and swap on
@@ -397,16 +429,16 @@ const STYLE = `
 				}
 			}
 			.tp-avatar-suggest {
-				background: var(--tp-foreground);
-				color: var(--tp-surface);
+				background: var(--tp-primary);
+				color: var(--tp-on-primary);
 			}
 			.tp-avatar-suggest svg {
 				width: 20px;
 				height: 20px;
 			}
 			.tp-avatar-alias {
-				background: var(--tp-foreground);
-				color: var(--tp-surface);
+				background: var(--tp-primary);
+				color: var(--tp-on-primary);
 			}
 			.tp-avatar-alias svg {
 				width: 20px;
@@ -440,30 +472,56 @@ const STYLE = `
 				line-height: 1.3;
 				color: var(--tp-muted);
 			}
+			/* An identity menu's last line: what a pick sends. Not a row either. */
+			.tp-fills {
+				padding: 6px 10px 4px;
+				font-size: calc(11px * var(--tp-text-scale, 1));
+				line-height: 1.3;
+				color: var(--tp-muted);
+			}
 			/* The keyboard fallback when the picker cannot vouch for a click. */
 			.tp-hint {
 				padding: 8px 12px;
 				color: var(--tp-muted);
 				font-size: calc(12px * var(--tp-text-scale, 1));
 			}
+			/* A small button under the rows: a faint wash that deepens on hover, as a row's does. The
+			   divider above it is its own line, as far above the button as the list's padding is
+			   below it, so the label sits as far from the divider as from the menu's edge. */
 			.tp-new-login {
+				position: relative;
 				display: flex;
 				align-items: center;
 				gap: 6px;
 				width: 100%;
-				padding: 6px 12px;
+				margin: 7px 0 0;
+				padding: 5px 10px;
 				border: 0;
-				border-top: 1px solid var(--tp-border);
-				background: none;
+				border-radius: 4px;
+				background: color-mix(in oklab, var(--tp-foreground) 5%, transparent);
 				color: var(--tp-muted);
 				font: inherit;
 				font-size: calc(12px * var(--tp-text-scale, 1));
 				text-align: left;
 				cursor: pointer;
+				transition: background 0.12s ease, color 0.12s ease;
 				-webkit-tap-highlight-color: transparent;
+			}
+			.tp-new-login::before {
+				content: "";
+				position: absolute;
+				top: -7px;
+				left: 0;
+				right: 0;
+				border-top: 1px solid var(--tp-border);
+			}
+			.tp-new-login:focus-visible {
+				outline: 2px solid var(--tp-foreground);
+				outline-offset: -2px;
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-new-login:hover {
+					background: color-mix(in oklab, var(--tp-foreground) 9%, transparent);
 					color: var(--tp-foreground);
 				}
 			}
@@ -500,7 +558,7 @@ const STYLE = `
 				width: 30px;
 				height: 30px;
 				font-size: calc(11px * var(--tp-text-scale, 1));
-				border-radius: clamp(6px, calc(var(--tp-radius) - 2px), 10px);
+				border-radius: 10px;
 			}
 			.tp-text-compact {
 				flex-direction: row;
@@ -523,23 +581,8 @@ const STYLE = `
 			.tp-text-compact .tp-user:empty::before {
 				content: none;
 			}
-			.tp-compact .tp-item-compact + .tp-item-compact {
+			.tp-item-compact + .tp-item-compact {
 				margin-top: 2px;
-			}
-			@keyframes tp-unfold {
-				from {
-					opacity: 0;
-					transform: translateY(-6px) scale(0.985);
-				}
-				to {
-					opacity: 1;
-					transform: none;
-				}
-			}
-			@media (prefers-reduced-motion: reduce) {
-				.tp-list.tp-animate {
-					animation: none;
-				}
 			}
 			@media (forced-colors: active) {
 				.tp-list {
@@ -594,7 +637,7 @@ function matchRow(m: MatchSummary, carried: boolean, compact: boolean): string {
 	if (compact) {
 		return html`
 		<div class="tp-item tp-item-compact" data-entry-id="${m.id}" role="option" aria-selected="false">
-			<div class="tp-avatar tp-avatar-compact" aria-hidden="true">${initials(primary)}</div>
+			<div class="tp-avatar tp-avatar-compact tp-hue-${hueFor(primary)}" aria-hidden="true">${initials(primary)}</div>
 			<div class="tp-text tp-text-compact">
 				<span class="tp-name" title="${primary}">${primary}</span>
 				<span class="tp-user" title="${detail}">${detail}</span>
@@ -605,7 +648,7 @@ function matchRow(m: MatchSummary, carried: boolean, compact: boolean): string {
 	}
 	return html`
 		<div class="tp-item" data-entry-id="${m.id}" role="option" aria-selected="false">
-			<div class="tp-avatar" aria-hidden="true">${initials(primary)}</div>
+			<div class="tp-avatar tp-hue-${hueFor(primary)}" aria-hidden="true">${initials(primary)}</div>
 			<div class="tp-text">
 				<span class="tp-name" title="${primary}">${primary}</span>
 				<span class="tp-user" title="${detail}">${detail}</span>
@@ -613,38 +656,6 @@ function matchRow(m: MatchSummary, carried: boolean, compact: boolean): string {
 			<div class="tp-trail">${[badge, open]}</div>
 		</div>
 	`;
-}
-
-/** Apply the field's skin. Values are validated here as well as in the content script: the UI
- *  document is reachable by anything in the tab, so it treats its input as untrusted plumbing. */
-function applySkin(el: HTMLElement, skin?: DropdownSkin): void {
-	if (!skin) return;
-	const radius = Number(skin.radius);
-	if (Number.isFinite(radius)) {
-		el.style.setProperty("--tp-radius", `${Math.max(0, Math.min(MAX_RADIUS, radius))}px`);
-	}
-	const isColor = (v: unknown): v is string =>
-		typeof v === "string" &&
-		/^(rgb|hsl|oklch|oklab|lab|lch|color|#)/i.test(v) &&
-		!/url\s*\(/i.test(v);
-	if (isColor(skin.surface)) el.style.setProperty("--tp-surface", skin.surface);
-	if (isColor(skin.ink)) el.style.setProperty("--tp-foreground", skin.ink);
-	if (isColor(skin.muted)) el.style.setProperty("--tp-muted", skin.muted);
-	if (isColor(skin.border)) el.style.setProperty("--tp-border", skin.border);
-	else if (isColor(skin.ink)) {
-		el.style.setProperty("--tp-border", `color-mix(in oklab, ${skin.ink} 18%, transparent)`);
-	}
-	if (typeof skin.font === "string") {
-		const font = skin.font
-			.replace(/[;{}]/g, " ")
-			.replace(/url\s*\(/gi, " ")
-			.slice(0, 120)
-			.trim();
-		if (font) el.style.setProperty("--tp-font", font);
-	}
-	el.classList.toggle("tp-compact", skin.compact === true);
-	el.classList.toggle("tp-dark", skin.dark === true);
-	el.style.colorScheme = skin.dark ? "dark" : "light";
 }
 
 // Extension i18n: browser locale with en default_locale fallback. Kept inline (not a
@@ -722,6 +733,11 @@ function suggestRow(password: string): string {
 }
 
 /** The note after a capped match list. Not a row: it takes no keys and no clicks. */
+/** An identity menu's last line (twin of content/html/dropdown-fills.ts). */
+function fillsRow(text: string): string {
+	return html`<div class="tp-fills" id="tp-fills-note" role="note">${text}</div>`;
+}
+
 function moreRow(): string {
 	return html`<div class="tp-more" id="tp-more-note" role="note">${t("menuMore")}</div>`;
 }
@@ -761,13 +777,7 @@ function lockedRow(): string {
  * the render cache exists to avoid. `animate` is true only for a fresh open, so a filtered re-render
  * is instant. */
 let sizeObserver: ResizeObserver | null = null;
-function render(
-	bodyHtml: string,
-	skin?: DropdownSkin,
-	animate = false,
-	above = false,
-	maxHeight?: number,
-): void {
+function render(bodyHtml: string, animate = false, above = false, maxHeight?: number): void {
 	let list = document.body.querySelector<HTMLElement>(".tp-list");
 	if (!list) {
 		document.body.innerHTML = `<style>${STYLE}</style><div class="tp-list" role="listbox" aria-label="${t("autofillOpenMenu")}"></div>`;
@@ -782,11 +792,14 @@ function render(
 	list.innerHTML = bodyHtml;
 	// The note is a description of the list, not an option: point the listbox at it instead of
 	// leaving a note role inside the option set where some screen readers drop it.
-	const more = list.querySelector(".tp-more");
-	if (more) list.setAttribute("aria-describedby", "tp-more-note");
+	// The notes under the rows describe the list: the capped-list note, and what an identity sends.
+	const notes = [".tp-more", ".tp-fills"]
+		.map((sel) => list.querySelector(sel)?.id)
+		.filter((id): id is string => !!id);
+	if (notes.length > 0) list.setAttribute("aria-describedby", notes.join(" "));
 	else list.removeAttribute("aria-describedby");
 	list.style.transformOrigin = above ? "bottom center" : "top center";
-	applySkin(list, skin);
+	paintColors(list, colors);
 	// A webfont, a browser zoom or a scrollbar can change the list's height after the first paint.
 	// Without this the parent keeps the pre-font height and the last row (or the bottom border) is
 	// cut off on exactly the sites whose form fonts arrive late.
@@ -812,7 +825,7 @@ function render(
 
 // Settings' Text size (docs/display-accessibility.md): the step chosen in the popup, else the
 // browser's font size. Twin of content/text-scale.ts, kept inline so this bundle stays flat.
-type TextSizeStorage = {
+type ExtensionStorage = {
 	local: { get(key: string): Promise<Record<string, unknown>> };
 	onChanged: {
 		addListener(cb: (changes: Record<string, { newValue?: unknown }>, area: string) => void): void;
@@ -839,8 +852,8 @@ function applyTextScale(chosen: unknown): void {
 
 function followTextSize(): void {
 	const g = globalThis as {
-		browser?: { storage?: TextSizeStorage };
-		chrome?: { storage?: TextSizeStorage };
+		browser?: { storage?: ExtensionStorage };
+		chrome?: { storage?: ExtensionStorage };
 	};
 	const storage = (g.browser ?? g.chrome)?.storage;
 	applyTextScale(null);
@@ -859,6 +872,75 @@ function followTextSize(): void {
 }
 
 followTextSize();
+
+// Settings > Appearance: Theme and the vault's palette, which the popup leaves in storage. Twin of
+// content/theme-colors.ts, kept inline so this bundle stays flat.
+const COLORS_KEY = "display.colors";
+
+/** The menu's colour properties and the palette token each one is drawn from. */
+const COLOR_TOKENS = [
+	["--tp-surface", "card"],
+	["--tp-foreground", "card-foreground"],
+	["--tp-muted", "muted-foreground"],
+	["--tp-border", "border"],
+	["--tp-primary", "primary"],
+	["--tp-on-primary", "primary-foreground"],
+	["--tp-danger", "destructive"],
+] as const;
+
+/** Paint `box` in the shared colours: dark or light by the Theme setting (System follows the OS),
+ *  with the palette's colours for that scheme over Bramble's. Twin of content/theme-colors.ts's. */
+function paintColors(box: HTMLElement, colors: SharedColors | null): void {
+	const dark =
+		colors?.mode === "dark" ||
+		(colors?.mode !== "light" &&
+			window.matchMedia?.("(prefers-color-scheme: dark)").matches === true);
+	box.classList.toggle("tp-dark", dark);
+	const set: Record<string, unknown> = (dark ? colors?.dark : colors?.light) ?? {};
+	for (const [prop, token] of COLOR_TOKENS) {
+		const value = set[token];
+		// Hex only, as palettes are: nothing else reaches a declaration.
+		if (typeof value === "string" && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) {
+			box.style.setProperty(prop, value);
+		} else box.style.removeProperty(prop);
+	}
+}
+
+/** A stored value, or null for Bramble's own colours under the OS scheme. */
+function sharedColors(raw: unknown): SharedColors | null {
+	const mode = (raw as { mode?: unknown } | null)?.mode;
+	return mode === "light" || mode === "dark" || mode === "system" ? (raw as SharedColors) : null;
+}
+
+let colors: SharedColors | null = null;
+
+function repaintList(): void {
+	const list = document.body.querySelector<HTMLElement>(".tp-list");
+	if (list) paintColors(list, colors);
+}
+
+function followColors(): void {
+	const g = globalThis as {
+		browser?: { storage?: ExtensionStorage };
+		chrome?: { storage?: ExtensionStorage };
+	};
+	const storage = (g.browser ?? g.chrome)?.storage;
+	window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", repaintList);
+	storage?.local.get(COLORS_KEY).then(
+		(stored) => {
+			colors = sharedColors(stored[COLORS_KEY]);
+			repaintList();
+		},
+		() => {},
+	);
+	storage?.onChanged.addListener((changes, area) => {
+		if (area !== "local" || !(COLORS_KEY in changes)) return;
+		colors = sharedColors(changes[COLORS_KEY]?.newValue);
+		repaintList();
+	});
+}
+
+followColors();
 
 /** Report the list's height plus a small inset. The inset is the iframe's bottom margin for the
  *  list's own border: a viewport sized exactly to the border-box clips that last pixel at some
@@ -1067,22 +1149,27 @@ function handleInbound(msg: Inbound | undefined): void {
 			highlight = -1;
 			rows = [];
 			const body: string[] = [];
-			if (msg.alias) {
+			const alias = msg.alias;
+			const pushAlias = (row: AliasRowState) => {
 				// Busy takes no click, so it is not a navigable row either.
-				if (msg.alias.state !== "busy") rows.push({ kind: "alias" });
-				body.push(aliasRow(msg.alias));
-			}
+				if (row.state !== "busy") rows.push({ kind: "alias" });
+				body.push(aliasRow(row));
+			};
+			// The alias row leads a list of its own; under entries (a sign-up's identities) it follows.
+			if (alias && msg.matches.length === 0) pushAlias(alias);
 			if (msg.suggest) {
 				rows.push({ kind: "suggest" });
 				body.push(suggestRow(msg.suggest.password));
 			}
 			for (const m of msg.matches) {
 				rows.push({ kind: "match", id: m.id });
-				body.push(matchRow(m, m.id === msg.carriedId, msg.skin?.compact === true));
+				body.push(matchRow(m, m.id === msg.carriedId, msg.compact === true));
 			}
+			if (alias && msg.matches.length > 0) pushAlias(alias);
 			if (msg.more) body.push(moreRow());
 			if (msg.newLogin) body.push(newLoginRow());
-			render(body.join(""), msg.skin, msg.animate === true, msg.above === true, msg.maxHeight);
+			if (msg.fills) body.push(fillsRow(msg.fills));
+			render(body.join(""), msg.animate === true, msg.above === true, msg.maxHeight);
 			settledAt = performance.now();
 			post({ type: "UI_HIGHLIGHT", active: false });
 			break;
@@ -1090,7 +1177,7 @@ function handleInbound(msg: Inbound | undefined): void {
 		case "RENDER_LOCKED":
 			rows = [{ kind: "locked" }];
 			highlight = -1;
-			render(lockedRow(), msg.skin, msg.animate === true, msg.above === true, msg.maxHeight);
+			render(lockedRow(), msg.animate === true, msg.above === true, msg.maxHeight);
 			settledAt = performance.now();
 			post({ type: "UI_HIGHLIGHT", active: false });
 			break;

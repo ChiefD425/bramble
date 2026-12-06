@@ -13,6 +13,7 @@ comments point here instead of repeating it.
 | [vek-residency-hardening.md](vek-residency-hardening.md) | Plan: shrink where the in-memory VEK exists outside the Rust core (drop unused returns, MTE, mlock, native-only biometric gate, enrollment last) and why allocator hardening is declined |
 | [auth-and-unlock.md](auth-and-unlock.md) | Unlock flows, the slot-policy invariant (always one primary method), verify-without-unlock, error sanitization |
 | [security-keys.md](security-keys.md) | WebAuthn PRF / hmac-secret unlock, two-ceremony registration, one-prompt unlock across keys |
+| [security-keys-desktop-firefox.md](security-keys-desktop-firefox.md) | Design: security-key unlock in Firefox and the desktop app (authenticator-rs on macOS and Linux, Windows' WebAuthn API), the YubiKey spike that proved it, and new keys always using their PIN so they keep unlocking |
 | [totp.md](totp.md) | Stored authenticator keys: accepted input shapes and the "only digits reach the page" model |
 | [totp-uri-handler.md](totp-uri-handler.md) | Appearing in iOS's and macOS's "Set Up Codes In" and Android's chooser by handling inbound `otpauth://` URIs (macOS planned), and why an arriving URI is both untrusted and a secret |
 | [recovery-codes.md](recovery-codes.md) | High-entropy offline recovery codes (the UI's emergency code): format, entropy, normalization |
@@ -26,6 +27,7 @@ comments point here instead of repeating it.
 | [default-password-manager.md](default-password-manager.md) | Extension: switching the browser's own password saving and card autofill off (#135); the optional `privacy` permission as the stored choice |
 | [field-detection.md](field-detection.md) | Page field detection heuristics and fixtures |
 | [field-inventory.md](field-inventory.md) | Plan: collapse the repeated whole-page detector walks into one composed-preorder inventory per parse, without moving any detector result |
+| [identities.md](identities.md) | Design: the Identity entry type (#175) and filling forms with it: slots, sections, the gate, fitting each value to its field, the public corpus that scores detection, and a guard release so older apps survive a new entry type |
 | [storage.md](storage.md) | The chrome.storage.local vault backend, crash recovery, legacy FSA migration, durability |
 | [encrypted-import.md](encrypted-import.md) | Encrypted imports: the `.bramble` portable vault, KDBX4 internals, Bitwarden encrypted-JSON handling, and the dedup every import shares |
 | [firefox-import.md](firefox-import.md) | The Firefox CSV export: every value quoted, epoch-ms dates, the HTTP realm, and Firefox's own account row (its Sync key) left out |
@@ -35,6 +37,7 @@ comments point here instead of repeating it.
 | [passkey-prf.md](passkey-prf.md) | Plan: answer the WebAuthn PRF extension from Bramble's passkeys on every surface, and keep their PRF secrets through every import, export and credential exchange |
 | [dashlane-import.md](dashlane-import.md) | The Dashlane CSV export: a zip of five CSVs known by header, a lone CSV from a Safari unzip, the columns that changed, identities and banks as notes |
 | [lastpass-import.md](lastpass-import.md) | The LastPass CSV export format: two header variants, typed secure notes and their traps, note templates, and the Google signature collision |
+| [msecure-import.md](msecure-import.md) | The mSecure 6 and 7 CSV export: no header row, each field read by its type number because labels are translated, three ways of writing a line break, cards by label |
 | [onepassword-1pif-import.md](onepassword-1pif-import.md) | The 1Password 7 .1pif export: a folder read as data.1pif or zipped with its attachments, the Mac and Windows shapes, and items still in the 1Password 3 shape |
 | [protonpass-import.md](protonpass-import.md) | The Proton Pass zip export: each website's autofill rule, Never websites kept out of autofill, and files named by a hash of their vault and file ids |
 | [roboform-import.md](roboform-import.md) | The RoboForm CSV export format: what it leaves out (identities, cards), the spilled fields column, the escaped leading quote |
@@ -73,7 +76,7 @@ comments point here instead of repeating it.
 | [reproducible-builds.md](reproducible-builds.md) | Rebuilding a release from its tag and getting the published bytes: which targets do, why the build runs as x86_64 Linux, and the daily check against the stores |
 | [hosted-service-transparency.md](hosted-service-transparency.md) | The hosted mailbox and relay deploy only through CI; an hourly public check rebuilds each live commit, compares it with what Cloudflare serves, looks for anything else that sees its requests, and reads the audit log for changes made another way; what that still leaves to trust |
 | [update-transparency.md](update-transparency.md) | Desktop updates install only if logged in public Sigsum logs: the targeted-update threat, the proof check, the monitor, and the keys |
-| [apt-releases.md](apt-releases.md) | The Debian/Ubuntu channel end to end: R2 behind apt.bramble.sh, the container build, signing the index with a YubiKey-held key, and every failure hit getting there |
+| [apt-releases.md](apt-releases.md) | The Linux package channels end to end: the APT repository for Debian/Ubuntu and the RPM repository for dnf and zypper, R2 behind apt.bramble.sh, the container build, signing the indexes, and every failure hit getting there |
 | [display-accessibility.md](display-accessibility.md) | Plan: following the OS text size, contrast, bold text, motion and transparency settings on every surface, plus a Text size setting in Bramble; why text scales through the root with spacing pinned, the layout rules the spike found, and each platform's source |
 | [themes.md](themes.md) | Color palettes per vault (#48): the shareable JSON format, how a vault's palette syncs, applies and yields to Increase contrast, the WCAG AA pairs every built-in palette must pass, and how the Catppuccin flavors map |
 | [i18n.md](i18n.md) | Localization across core/iOS/Android/fastlane: Lingui macros, the LLM translation pipeline, commands, and CI/release gates |

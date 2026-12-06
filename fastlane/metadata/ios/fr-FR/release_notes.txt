@@ -1,10 +1,12 @@
-Nouveautés de cette version :
+Quoi de neuf dans cette version :
 
-- La taille du texte dans Paramètres → Général agrandit ou réduit le texte de Bramble, et Bramble suit désormais la taille du texte, le contraste et la réduction des animations de votre appareil.
-- Changez de coffre depuis le menu en haut, attribuez une couleur à chaque coffre, et déplacez ou copiez des entrées vers un autre coffre.
-- Les notes peuvent désormais être mises en forme, avec une barre d’outils et un aperçu.
-- Bramble supprime désormais les détails cachés, comme le lieu où une photo a été prise, des photos et documents que vous joignez. Désactivez-le avec Nettoyer les métadonnées dans Paramètres → Sécurité.
-- Si vous perdez un appareil, Renouveler le secret dans Paramètres → Sécurité change la clé de votre coffre, de sorte que l’appareil perdu ne puisse rien ouvrir de ce que vous enregistrez ensuite.
-- Mises à jour de sécurité des bibliothèques sur lesquelles l’application repose.
+- Archiver une entrée depuis son menu ⋮ dans la liste, avec annulation. La restaurer de la même manière depuis vos éléments archivés.
+- Afficher un mot de passe en grands caractères, pour le lire sur un écran pendant que vous le saisissez sur un autre.
+- Copier ou partager un code de jumelage ne verrouille plus Bramble et n'annule plus l'invitation, et un appareil qui rejoint à nouveau remplace son ancienne entrée au lieu de s'afficher en double.
+- Les appareils qui ne peuvent pas se connecter directement entre eux synchronisent désormais via le relais au lieu de réessayer indéfiniment.
+- Les importations depuis 1Password 7 et versions antérieures ne s'arrêtent plus à une date illisible.
+- Les alias e-mail de domaine personnalisé peuvent porter le nom du site, et SimpleLogin conserve votre style d'alias une fois le domaine choisi.
+- Lors du remplissage d'un mot de passe, les identifiants correspondant au sous-domaine de la page sont affichés en premier.
+- Diverses améliorations de l'interface.
 
-Aucun compte requis, et tout ce qui quitte votre appareil est chiffré de bout en bout.
+Aucun compte n'est nécessaire, et tout ce qui quitte votre appareil est chiffré de bout en bout.

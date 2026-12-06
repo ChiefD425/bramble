@@ -6,6 +6,7 @@ import { parseEnpass } from "./enpass";
 import { parseFirefox } from "./firefox";
 import { parseKeePass } from "./keepass";
 import { parseLastPass } from "./lastpass";
+import { parseMsecure } from "./msecure";
 import { parseOnePassword } from "./onepassword";
 import { parseProtonPass } from "./protonpass";
 import { parseRoboForm } from "./roboform";
@@ -31,6 +32,7 @@ export {
 	parseGooglePasswords,
 	parseKeePass,
 	parseLastPass,
+	parseMsecure,
 	parseOnePassword,
 	parseProtonPass,
 	parseRoboForm,
@@ -46,6 +48,7 @@ const PARSERS: Record<ImportProvider, ImportParser> = {
 	enpass: parseEnpass,
 	aliasvault: parseAliasVault,
 	roboform: parseRoboForm,
+	msecure: parseMsecure,
 	apple: parseApplePasswords,
 	google: parseGooglePasswords,
 	firefox: parseFirefox,
@@ -102,8 +105,9 @@ export const IMPORT_PROVIDERS: readonly ImportProviderInfo[] = [
 	{
 		id: "onepassword",
 		label: "1Password",
-		// 1Password 7 writes a folder: data.1pif inside it, or the folder zipped with its files.
-		blurb: ".1pux export, or data.1pif from 1Password 7",
+		// 1Password 7 and earlier write a folder: data.1pif inside it, or the folder zipped with its
+		// files.
+		blurb: ".1pux export, or data.1pif from 1Password 7 or earlier",
 		accept: ".1pux,.zip,.1pif",
 		reads: "bytes",
 	},
@@ -142,6 +146,14 @@ export const IMPORT_PROVIDERS: readonly ImportProviderInfo[] = [
 		label: "RoboForm",
 		// Identities, and the credit cards inside them, never reach RoboForm's CSV.
 		blurb: "Account & Data → Export (.csv, no identities or cards)",
+		accept: ".csv,text/csv",
+		reads: "text",
+	},
+	{
+		id: "msecure",
+		label: "mSecure",
+		// The phone apps can't export.
+		blurb: "Export to CSV, from the Mac or Windows app",
 		accept: ".csv,text/csv",
 		reads: "text",
 	},

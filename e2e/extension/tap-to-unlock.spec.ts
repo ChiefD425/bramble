@@ -13,6 +13,10 @@ import {
 // Tap to unlock (github issue #67), driven through the real Settings and unlock UI against a CDP
 // virtual authenticator. Everything below was previously provable only by hand on real hardware,
 // including two failures a human can barely reproduce on purpose. See docs/security-keys.md.
+//
+// Each opens the pop-out window, where every browser and OS runs the ceremony in place. From the
+// attached popup, Chromium on Linux (where CI runs) hands it to a new window first (#281), and the
+// virtual authenticator lives on this page. Where it runs is useWebauthnHandoff.test.tsx's job.
 
 test("register a platform key, then unlock with it instead of the password", async ({
 	context,
@@ -23,7 +27,7 @@ test("register a platform key, then unlock with it instead of the password", asy
 
 	const popup = await context.newPage();
 	await addVirtualAuthenticator(popup, { hasPrf: true });
-	await openPopup(popup, extensionId);
+	await openPopup(popup, extensionId, { detached: true });
 	await expectUnlocked(popup);
 
 	await addTapToUnlockKey(popup, "This device", "Test Touch ID");
@@ -46,7 +50,7 @@ test("a provider without PRF is refused, and leaves no key behind", async ({
 
 	const popup = await context.newPage();
 	await addVirtualAuthenticator(popup, { hasPrf: false });
-	await openPopup(popup, extensionId);
+	await openPopup(popup, extensionId, { detached: true });
 	await expectUnlocked(popup);
 
 	await addTapToUnlockKey(popup, "This device", "Doomed key");
@@ -66,7 +70,7 @@ test("a security key still registers after platform keys moved to a shared rpID"
 
 	const popup = await context.newPage();
 	await addVirtualAuthenticator(popup, { hasPrf: true, transport: "usb" });
-	await openPopup(popup, extensionId);
+	await openPopup(popup, extensionId, { detached: true });
 	await expectUnlocked(popup);
 
 	await addTapToUnlockKey(popup, "Security key", "Test YubiKey");
@@ -75,6 +79,63 @@ test("a security key still registers after platform keys moved to a shared rpID"
 	await lock(popup);
 	await popup.getByRole("button", { name: /Tap to unlock/i }).click();
 	await expectUnlocked(popup);
+});
+
+test("a security key is added with its PIN and unlocks asking for it again", async ({
+	context,
+	extensionId,
+}) => {
+	// A key returns a different secret with and without its PIN, so a new key is added with it and
+	// its label records that; unlock then asks the same way (useVault.webauthnUv.test.tsx pins the
+	// request). The virtual key verifies the user the way a key with a PIN does. See
+	// docs/security-keys-desktop-firefox.md, "Keys use their PIN".
+	const setup = await context.newPage();
+	await createVault(setup, extensionId);
+
+	const popup = await context.newPage();
+	await addVirtualAuthenticator(popup, { hasPrf: true, transport: "usb" });
+	await openPopup(popup, extensionId, { detached: true });
+	await expectUnlocked(popup);
+
+	await addTapToUnlockKey(popup, "Security key", "PIN YubiKey");
+	await expect(popup.getByText("PIN YubiKey")).toBeVisible();
+	const labels = await popup.evaluate(
+		async () =>
+			(await chrome.storage.local.get("pref.securityKeyLabels"))["pref.securityKeyLabels"],
+	);
+	expect(Object.values(labels as object)).toEqual([
+		expect.objectContaining({ label: "PIN YubiKey", kind: "securityKey", uv: true }),
+	]);
+
+	await lock(popup);
+	await popup.getByRole("button", { name: /Tap to unlock/i }).click();
+	await expectUnlocked(popup);
+});
+
+test("the same security key is not added twice", async ({ context, extensionId }) => {
+	// The vault's own keys go with every add as excludeCredentials: Chrome refuses a key that holds
+	// one, and the screen says so rather than listing the key twice.
+	const setup = await context.newPage();
+	await createVault(setup, extensionId);
+
+	const popup = await context.newPage();
+	await addVirtualAuthenticator(popup, { hasPrf: true, transport: "usb" });
+	await openPopup(popup, extensionId, { detached: true });
+	await expectUnlocked(popup);
+
+	await addTapToUnlockKey(popup, "Security key", "Spare key");
+	await expect(popup.getByText("Spare key")).toBeVisible();
+	await popup.getByRole("button", { name: "Add", exact: true }).click();
+	await popup.getByPlaceholder(/Name this key/i).fill("Spare key again");
+	await popup.getByRole("button", { name: "Security key", exact: true }).click();
+
+	await expect(popup.getByText("This key is already added.")).toBeVisible();
+	await expect(popup.getByText("Spare key again")).toHaveCount(0);
+	const labels = await popup.evaluate(
+		async () =>
+			(await chrome.storage.local.get("pref.securityKeyLabels"))["pref.securityKeyLabels"],
+	);
+	expect(Object.keys(labels as object)).toHaveLength(1);
 });
 
 test("falls back to the other rpID when the first one has nothing to offer", async ({
@@ -92,7 +153,7 @@ test("falls back to the other rpID when the first one has nothing to offer", asy
 	const popup = await context.newPage();
 	const platform = await addVirtualAuthenticator(popup, { hasPrf: true, transport: "internal" });
 	await addVirtualAuthenticator(popup, { hasPrf: true, transport: "usb" });
-	await openPopup(popup, extensionId);
+	await openPopup(popup, extensionId, { detached: true });
 	await expectUnlocked(popup);
 
 	await addTapToUnlockKey(popup, "This device", "Platform key");
@@ -115,24 +176,25 @@ test("tapping a key that is not the vault's first still unlocks in one prompt", 
 }) => {
 	// Every key has its own PRF salt. Unlock used to send only the first slot's salt, so tapping
 	// any other key returned the wrong secret and cost a second prompt. Removing the first key's
-	// credential makes the second one the only possible answer.
+	// credential makes the second one the only possible answer. It goes before the second add: an
+	// authenticator that still held it would be refused as a key the vault already has.
 	const setup = await context.newPage();
 	await createVault(setup, extensionId);
 
 	const popup = await context.newPage();
 	const { authenticatorId, cdp } = await addVirtualAuthenticator(popup, { hasPrf: true });
-	await openPopup(popup, extensionId);
+	await openPopup(popup, extensionId, { detached: true });
 	await expectUnlocked(popup);
 
 	await addTapToUnlockKey(popup, "This device", "First key");
 	await expect(popup.getByText("First key")).toBeVisible();
 	const [first] = (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials;
-	await addTapToUnlockKey(popup, "This device", "Second key");
-	await expect(popup.getByText("Second key")).toBeVisible();
 	await cdp.send("WebAuthn.removeCredential", {
 		authenticatorId,
 		credentialId: first!.credentialId,
 	});
+	await addTapToUnlockKey(popup, "This device", "Second key");
+	await expect(popup.getByText("Second key")).toBeVisible();
 
 	await lock(popup);
 	// Count prompts, not CTAP traffic: Chrome probes silently before asserting against a list.
@@ -160,7 +222,7 @@ test("a key-only vault can confirm a sensitive action with its platform key", as
 
 	const popup = await context.newPage();
 	await addVirtualAuthenticator(popup, { hasPrf: true });
-	await openPopup(popup, extensionId);
+	await openPopup(popup, extensionId, { detached: true });
 	await expectUnlocked(popup);
 
 	await addTapToUnlockKey(popup, "This device", "Only key");
@@ -185,7 +247,7 @@ test("a key-only vault is asked for a master password before it can add a device
 
 	const popup = await context.newPage();
 	await addVirtualAuthenticator(popup, { hasPrf: true });
-	await openPopup(popup, extensionId);
+	await openPopup(popup, extensionId, { detached: true });
 	await expectUnlocked(popup);
 
 	await addTapToUnlockKey(popup, "This device", "Only key");
@@ -226,7 +288,7 @@ test("a synced vault keeps its master password until this device leaves sync", a
 
 	const popup = await context.newPage();
 	await addVirtualAuthenticator(popup, { hasPrf: true });
-	await openPopup(popup, extensionId);
+	await openPopup(popup, extensionId, { detached: true });
 	await expectUnlocked(popup);
 	await addTapToUnlockKey(popup, "This device", "Only key");
 	await expect(popup.getByText("Only key")).toBeVisible();

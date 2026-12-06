@@ -2,7 +2,6 @@
 
 import { bodyToBlob, type HttpBodySource } from "@core/adapters/http";
 import type { OptionsScreen, PopOutHandoff, ShellAdapter } from "@core/adapters/shell";
-import type { Target } from "@core/flags";
 import { MailboxStatusRecordSchema } from "@core/sync/mailbox";
 import { MembersResponseSchema } from "@core/sync/mailbox/protocol";
 import { loginHosts } from "@core/vault/autofill-index";
@@ -20,6 +19,7 @@ import {
 	SyncEventMsgSchema,
 	SyncStatusMsgSchema,
 } from "./sync/messages";
+import { extensionTarget } from "./target";
 
 const DETACHED_FLAG = "detached";
 
@@ -59,16 +59,10 @@ setWebauthnInterceptionPauser(async (run) => {
 
 const manifest = api.runtime.getManifest();
 
-/** Build target: firefox runs on a moz-extension:// origin, everything else is chromium. */
-export const extensionTarget: Target =
-	typeof location !== "undefined" && location.protocol === "moz-extension:"
-		? "firefox"
-		: "chromium";
-
 // Both browsers register PLATFORM keys (Touch ID / Windows Hello) under this shared rpID, so one
 // registration unlocks in either. Firefox additionally needs it because it rejects its own
-// moz-extension:// origin as an RP. Security keys are unaffected and keep Chromium's implicit
-// extension-id rpID; see rpIdFor(). Depends on bramble.sh being covered by host_permissions
+// moz-extension:// origin as an RP, so its security keys use it too. Chromium's security keys keep
+// the implicit extension-id rpID; see rpIdFor(). Depends on bramble.sh being covered by host_permissions
 // (<all_urls> today) - narrowing that would break unlock. Needs Chrome M122+ / Firefox 150+.
 // bramble.sh because we OWN it. WebAuthn never verifies ownership of an rpID (there is no DNS or
 // .well-known lookup for a plain rp.id; the check is only "could an origin I have permission for
@@ -79,7 +73,7 @@ export const extensionTarget: Target =
 // The apex, not a subdomain: an rpID can be narrowed later but never widened, so this keeps the
 // door open for bramble.sh itself to share credentials one day.
 // Firefox cannot use its implicit moz-extension:// rpID at all (SecurityError, not a miss), and
-// has no security keys to have registered under one either, so the shared rpID is its only option.
+// has no keys registered under one either, so the shared rpID is its only option, for both kinds.
 //
 // Claiming an rpID from host_permissions needs Firefox 150+, and the manifest supports 128+, so
 // older Firefox gets NO rpID: its implicit origin is refused too, leaving nothing usable, and
@@ -243,6 +237,16 @@ export const extensionShell: ShellAdapter = {
 			step === null
 				? api.storage.local.remove(TEXT_SIZE_KEY)
 				: api.storage.local.set({ [TEXT_SIZE_KEY]: step });
+		void done.catch(() => {});
+	},
+	// For the autofill menu on pages, which draws in them. The key is content/theme-colors.ts's
+	// COLORS_KEY, spelled out for the same reason as TEXT_SIZE_KEY above.
+	shareColors(colors) {
+		const COLORS_KEY = "display.colors";
+		const plain = colors.mode === "system" && !colors.light && !colors.dark;
+		const done = plain
+			? api.storage.local.remove(COLORS_KEY)
+			: api.storage.local.set({ [COLORS_KEY]: colors });
 		void done.catch(() => {});
 	},
 	async setAutofillEnabled(enabled: boolean) {

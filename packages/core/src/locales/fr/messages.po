@@ -83,6 +83,11 @@ msgstr "{0, plural, one {Non sauvegardée : # pièce jointe n’est pas encore s
 msgid "{0, plural, one {This backup has # attachment, which Bramble can't store on this device yet. Keep the backup file, which still has it.} other {This backup has # attachments, which Bramble can't store on this device yet. Keep the backup file, which still has them.}}"
 msgstr "{0, plural, one {Cette sauvegarde contient # pièce jointe, que Bramble ne peut pas encore stocker sur cet appareil. Conservez le fichier de sauvegarde, qui la contient encore.} other {Cette sauvegarde contient # pièces jointes, que Bramble ne peut pas encore stocker sur cet appareil. Conservez le fichier de sauvegarde, qui les contient encore.}}"
 
+#. placeholder {0}: e.attemptsLeft
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "{0, plural, one {Wrong PIN. # try left.} other {Wrong PIN. # tries left.}}"
+msgstr "{0, plural, one {Code PIN incorrect. # essai restant.} other {Code PIN incorrect. # essais restants.}}"
+
 #. placeholder {0}: fingerprint(publicKey)
 #. placeholder {1}: formatDate(addedAt)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -288,6 +293,10 @@ msgstr "{moving, plural, one {Archiver # entrée ?} other {Archiver # entrées ?
 msgid "{moving, plural, one {Restore # entry?} other {Restore # entries?}}"
 msgstr "{moving, plural, one {Restaurer # entrée ?} other {Restaurer # entrées ?}}"
 
+#: packages/core/src/app/screens/Import/util/count-line.tsx
+msgid "{n, plural, one {# Identity} other {# Identities}}"
+msgstr "{n, plural, one {# Identité} other {# Identités}}"
+
 #: packages/core/src/app/hooks/useVaultTitle.tsx
 #~ msgid "{name} (before linking)"
 #~ msgstr "{name} (avant liaison)"
@@ -472,11 +481,8 @@ msgid "A server you're connected to with ssh -A wants to see and use your keys u
 msgstr "Un serveur auquel vous êtes connecté avec ssh -A souhaite consulter et utiliser vos clés jusqu’à ce que Bramble se verrouille."
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid ""
-"A small Bramble mark appears in the field. Click it to see saved logins."
-msgstr ""
-"Une petite marque Bramble apparaît dans le champ. Cliquez dessus pour voir "
-"les connexions enregistrées."
+msgid "A small Bramble mark appears in the field. Click it to see saved logins."
+msgstr "Une petite marque Bramble apparaît dans le champ. Cliquez dessus pour voir les connexions enregistrées."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "A token is at least 16 letters, digits, dashes or underscores"
@@ -575,6 +581,10 @@ msgstr "Ajouter un hôte"
 msgid "Add it for me"
 msgstr "L’ajouter pour moi"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Add key"
+msgstr "Ajouter une clé"
+
 #: packages/core/src/app/components/AddDropdown.tsx
 msgid "Add New"
 msgstr "Ajouter Nouveau"
@@ -649,9 +659,26 @@ msgstr "Ajoutée lors de la création d'une clé de passe sur un site utilisant 
 msgid "Adding a device needs a master password"
 msgstr "L’ajout d’un appareil nécessite un mot de passe principal"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+#~ msgid "Adding a key asks for its PIN and one touch."
+#~ msgstr "L'ajout d'une clé nécessite son code PIN et une pression."
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+#~ msgid "Adding a security key takes two taps: one to create the key, then one to unlock its secret."
+#~ msgstr "L'ajout d'une clé de sécurité nécessite deux pressions : une pour créer la clé, puis une pour déverrouiller son secret."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Adding…"
 msgstr "Ajout en cours…"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "address"
+msgstr "adresse"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Address"
+msgstr "Adresse"
 
 #: packages/core/src/app/screens/Settings/components/TwoVaultsPrompt.tsx
 msgid "Adds {desktopName} next to {browserName}. Switch between them from the vault menu."
@@ -797,6 +824,7 @@ msgid "Approve only if your browser shows the same symbols."
 msgstr "Approuvez uniquement si votre navigateur affiche les mêmes symboles."
 
 #: packages/core/src/app/bulk-actions/archive.tsx
+#: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Archive"
 msgstr "Archiver"
@@ -805,6 +833,7 @@ msgstr "Archiver"
 msgid "Archive entry"
 msgstr "Archiver l’entrée"
 
+#: packages/core/src/app/routes/VaultHomeRoute.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Archived"
 msgstr "Archivé"
@@ -910,9 +939,17 @@ msgstr "L’authentificateur a renvoyé un identifiant inconnu."
 msgid "Auto-lock timeout"
 msgstr "Délai de verrouillage automatique"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Auto-renew stopped: your card was declined"
+msgstr "Renouvellement automatique arrêté : votre carte a été refusée"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Auto-submit after fill"
 msgstr "Soumission automatique après remplissage"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Autofill menu rows"
+msgstr "Lignes du menu de remplissage automatique"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Autofill on web pages"
@@ -1011,6 +1048,10 @@ msgstr "Déverrouillage biométrique"
 msgid "Biometric unlock isn't available on this device."
 msgstr "Le déverrouillage biométrique n’est pas disponible sur cet appareil."
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Birthday"
+msgstr "Date de naissance"
+
 #: packages/core/src/app/screens/Settings/components/ScreenCaptureRow.tsx
 msgid "Block now"
 msgstr "Bloquer maintenant"
@@ -1034,6 +1075,10 @@ msgstr "Bramble {version} est disponible. La mise à jour la télécharge et red
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Bramble asks every time a key is used, even while unlocked."
 msgstr "Bramble demande confirmation à chaque utilisation d’une clé, même lorsque l’app est déverrouillée."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Bramble can't open your security key. See Security keys on Linux in the help."
+msgstr "Bramble ne peut pas ouvrir votre clé de sécurité. Consultez « Security keys on Linux » dans l'aide."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Bramble can't read it"
@@ -1070,6 +1115,10 @@ msgstr "Bramble n'a pas pu écrire ses fichiers dans ~/.ssh/bramble."
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #~ msgid "Bramble Desktop holds your Touch ID key, so the master password stays on."
 #~ msgstr "Bramble Desktop conserve votre clé Touch ID, le mot de passe principal reste donc activé."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Bramble Desktop only adds security keys. Try again and choose Security key."
+msgstr "Bramble Desktop ajoute uniquement des clés de sécurité. Réessayez et choisissez Clé de sécurité."
 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Bramble doesn't support its size or settings"
@@ -1191,6 +1240,10 @@ msgstr "Impossible de joindre la boîte aux lettres ; nouvelle tentative bientô
 msgid "Can't save this code"
 msgstr "Impossible d’enregistrer ce code"
 
+#: packages/core/src/app/entry-modes/unknown.tsx
+msgid "Can't show this entry"
+msgstr "Impossible d’afficher cet élément"
+
 #. placeholder {0}: k.name
 #. placeholder {1}: problem[k.reason]
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
@@ -1213,6 +1266,7 @@ msgstr "Impossible d’utiliser {0} : {1}"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #: packages/core/src/app/screens/VaultPicker/VaultPicker.tsx
@@ -1270,6 +1324,10 @@ msgstr "Modifiée sur deux appareils avant leur synchronisation"
 #: packages/core/src/hooks/useVault.tsx
 msgid "Changing the key isn't available here for a vault with attachments."
 msgstr "La modification de la clé n’est pas disponible ici pour un coffre contenant des pièces jointes."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Characters"
+msgstr "Caractères"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Check"
@@ -1385,6 +1443,10 @@ msgstr "Choisissez où stocker les sauvegardes chiffrées. Bramble ne téléchar
 msgid "Choose..."
 msgstr "Choisir..."
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "City"
+msgstr "Ville"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Clear after"
 msgstr "Effacer après"
@@ -1474,6 +1536,10 @@ msgstr "Virgule (,)"
 msgid "Compact"
 msgstr "Compact"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Company"
+msgstr "Société"
+
 #: packages/core/src/app/screens/EntryDetail/ConflictBanner.tsx
 msgid "Compare versions"
 msgstr "Comparer les versions"
@@ -1516,6 +1582,10 @@ msgstr "Confirmer les passkeys une fois par déverrouillage"
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Confirm password"
 msgstr "Confirmer le mot de passe"
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Confirm PIN"
+msgstr "Confirmer le code PIN"
 
 #: packages/core/src/app/screens/Settings/components/DeleteVaultSection.tsx
 #~ msgid "Confirm with security key"
@@ -1741,6 +1811,10 @@ msgstr "Impossible de joindre l'application de bureau."
 msgid "Could not sync with the desktop app."
 msgstr "Impossible de synchroniser avec l'application de bureau."
 
+#: packages/core/src/app/routes/VaultHomeRoute.tsx
+msgid "Couldn't archive this entry. Try again."
+msgstr "Impossible d’archiver cette entrée. Réessayez."
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Couldn't check for breaches"
 msgstr "Impossible de vérifier les fuites de données"
@@ -1782,6 +1856,10 @@ msgstr "Impossible de le supprimer. Il a changé : regardez à nouveau."
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Couldn't restore this backup."
 msgstr "Impossible de restaurer cette sauvegarde."
+
+#: packages/core/src/app/routes/VaultHomeRoute.tsx
+msgid "Couldn't restore this entry. Try again."
+msgstr "Impossible de restaurer cette entrée. Réessayez."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Couldn't save the 2FA code. Try again."
@@ -1827,6 +1905,14 @@ msgstr "Impossible d’écrire le fichier."
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Couldn't write to the vault."
 msgstr "Impossible d'écrire dans le coffre-fort."
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Country or region"
+msgstr "Pays ou région"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "County"
+msgstr "Comté"
 
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Create a new vault alongside your existing ones, with its own master password."
@@ -1918,7 +2004,7 @@ msgstr "Quotidiennement"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Dark"
-msgstr "Mode sombre"
+msgstr "Sombre"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Default password manager"
@@ -2073,6 +2159,7 @@ msgstr "Faire un don"
 msgid "Donate on Ko-fi"
 msgstr "Faire un don sur Ko-fi"
 
+#: packages/core/src/app/entry-modes/DetailField.tsx
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 #: packages/core/src/app/screens/Settings/components/CombineResult.tsx
@@ -2126,10 +2213,6 @@ msgstr "Téléchargement…"
 msgid "Downloads and restarts Bramble. Your vault is untouched."
 msgstr "Télécharge et redémarre Bramble. Votre coffre-fort n'est pas affecté."
 
-#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
-msgid "Autofill menu rows"
-msgstr "Lignes du menu de remplissage automatique"
-
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "DSA keys aren't supported"
 msgstr "Les clés DSA ne sont pas prises en charge"
@@ -2172,6 +2255,14 @@ msgstr "Modifier l'entrée"
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Elephant"
 msgstr "Éléphant"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "email"
+msgstr "e-mail"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Email"
+msgstr "E-mail"
 
 #: packages/core/src/app/routes/GeneratorRoute.tsx
 msgid "Email alias"
@@ -2292,6 +2383,12 @@ msgstr "Saisissez l’adresse WebDAV de votre Nextcloud, et non celle du site de
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Enter your recovery code to unlock. After signing in, generate a new one in Settings."
 #~ msgstr "Entrez votre code de récupération pour déverrouiller. Après la connexion, générez-en un nouveau dans les Paramètres."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Enter your security key's PIN."
+msgstr "Saisissez le code PIN de votre clé de sécurité."
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Enter your WebDAV address and an app password for your account."
@@ -2449,6 +2546,10 @@ msgstr "Empreinte digitale"
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Fire"
 msgstr "Feu"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "First name"
+msgstr "Prénom"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Fish"
@@ -2679,6 +2780,10 @@ msgstr "J’ai sauvegardé"
 msgid "I've saved it, continue"
 msgstr "Je l'ai sauvegardé, continuer"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Identity"
+msgstr "Identité"
+
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 #~ msgid "If the numbers differ, someone else is trying to join. Reject it there and start again with a new code."
 #~ msgstr "Si les numéros diffèrent, quelqu'un d'autre essaie de se connecter. Rejetez-le là-bas et recommencez avec un nouveau code."
@@ -2772,6 +2877,10 @@ msgstr "Mot de passe principal incorrect pour cette sauvegarde."
 msgid "Increase contrast"
 msgstr "Augmenter le contraste"
 
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Insert your security key"
+msgstr "Insérer votre clé de sécurité"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. It will run again next time you open Bramble."
 msgstr "Interruption : Bramble a été fermé avant que cette sauvegarde ne soit confirmée. Elle sera relancée à la prochaine ouverture de Bramble."
@@ -2825,6 +2934,10 @@ msgstr "Italique"
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "item"
 msgstr "élément"
+
+#: packages/core/src/app/entry-modes/unknown.tsx
+msgid "Item"
+msgstr "Élément"
 
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "items"
@@ -2940,6 +3053,10 @@ msgstr "Clé"
 msgid "Key file (optional)"
 msgstr "Fichier clé (facultatif)"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Key name (optional)"
+msgstr "Nom de la clé (facultatif)"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Keyboard suggestions"
 msgstr "Suggestions de clavier"
@@ -2951,6 +3068,10 @@ msgstr "Suggestions de clavier"
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Language"
 msgstr "Langue"
+
+#: packages/core/src/app/entry-modes/DetailField.tsx
+msgid "Large type"
+msgstr "Grands caractères"
 
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Last 10"
@@ -2977,6 +3098,10 @@ msgstr "Dernière sauvegarde {0}"
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Last complete backup {0}"
 msgstr "Dernière sauvegarde complète {0}"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Last name"
+msgstr "Nom"
 
 #. placeholder {0}: formatAgo(lastSynced)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
@@ -3045,7 +3170,7 @@ msgstr "Autorisez-le si c’est le vôtre."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Light"
-msgstr "Lumière"
+msgstr "Clair"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Light bulb"
@@ -3186,6 +3311,10 @@ msgstr "Définir par défaut"
 msgid "Make text larger or smaller than your system's"
 msgstr "Agrandir ou réduire le texte par rapport à votre système"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Manage auto-renew"
+msgstr "Gérer le renouvellement automatique"
+
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #: packages/core/src/app/screens/Import/components/UnlockGate.tsx
@@ -3229,6 +3358,10 @@ msgstr "Métadonnées conservées : le fichier est signé."
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Metadata kept: this file type isn't supported yet."
 msgstr "Métadonnées conservées : ce type de fichier n’est pas encore pris en charge."
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Middle name"
+msgstr "Deuxième prénom"
 
 #: packages/core/src/app/screens/Settings/components/MiscSection.tsx
 msgid "Misc"
@@ -3290,7 +3423,12 @@ msgstr "Champignon"
 msgid "My other devices already use it"
 msgstr "Mes autres appareils l’utilisent déjà"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "name"
+msgstr "nom"
+
 #: packages/core/src/app/entry-modes/card.tsx
+#: packages/core/src/app/entry-modes/identity.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
@@ -3313,6 +3451,10 @@ msgstr "Nommer cette clé (facultatif)"
 msgid "Name Z-A"
 msgstr "Nom Z-A"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Name, address, phone and email"
+msgstr "Nom, adresse, téléphone et e-mail"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #~ msgid "Never"
 #~ msgstr "Jamais"
@@ -3328,6 +3470,10 @@ msgstr "Nouvel identifiant"
 #: packages/core/src/app/screens/Settings/components/MasterPasswordSection.tsx
 msgid "New password"
 msgstr "Nouveau mot de passe"
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "New PIN"
+msgstr "Nouveau code PIN"
 
 #. placeholder {0}: formatIn(retryIn)
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
@@ -3412,6 +3558,7 @@ msgid "No vault is selected."
 msgstr "Aucun coffre n’est sélectionné."
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
+#: packages/core/src/app/entry-modes/identity.tsx
 msgid "None"
 msgstr "Aucun"
 
@@ -3422,6 +3569,10 @@ msgstr "Aucune des entrées sélectionnées n’a cette étiquette."
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "None of your connected devices has it yet."
 msgstr "Aucun de vos appareils connectés ne l’a encore."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "None of your keys answered. Try again, or use your master password."
+msgstr "Aucune de vos clés n'a répondu. Réessayez ou utilisez votre mot de passe principal."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Nostr relay URL"
@@ -3472,12 +3623,14 @@ msgid "Not using the mailbox"
 msgstr "Boîte aux lettres non utilisée"
 
 #: packages/core/src/app/entry-modes/card.tsx
+#: packages/core/src/app/entry-modes/identity.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Notes"
 msgstr "Notes"
 
 #: packages/core/src/app/entry-modes/card.tsx
+#: packages/core/src/app/entry-modes/identity.tsx
 #: packages/core/src/app/entry-modes/login.tsx
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Notes (optional)"
@@ -3487,16 +3640,13 @@ msgstr "Notes (facultatif)"
 msgid "Nothing is archived. Archived items are kept here, out of autofill."
 msgstr "Aucune entrée n’est archivée. Les entrées archivées sont conservées ici, à l’écart du remplissage automatique."
 
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+msgid "Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
+msgstr "Rien n'est affiché sur la page. Utilisez le raccourci clavier pour remplir une connexion."
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Nothing is enrolled in Face ID or Touch ID, so the device passcode is the only gate."
 #~ msgstr "Aucune donnée biométrique n’est enregistrée avec Face ID ou Touch ID ; le code d’accès de l’appareil est donc le seul moyen de déverrouillage."
-
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
-msgid ""
-"Nothing is drawn on the page. Use the keyboard shortcut to fill a login."
-msgstr ""
-"Rien n'est affiché sur la page. Utilisez le raccourci clavier pour remplir "
-"une connexion."
 
 #: packages/core/src/app/screens/Import/util/count-line.tsx
 msgid "Nothing to import"
@@ -3586,6 +3736,10 @@ msgstr "Seuls Face ID ou une empreinte digitale peuvent déverrouiller. L’ajou
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Only for a self-hosted {0}. Leave empty to use the hosted service."
 msgstr "Uniquement pour un {0} auto-hébergé. Laissez vide pour utiliser le service hébergé."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Only used to add the key. Bramble never stores it."
+msgstr "Sert uniquement à ajouter la clé. Bramble ne le stocke jamais."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Only your Apple Watch can unlock."
@@ -3899,6 +4053,14 @@ msgstr "Point (.)"
 msgid "Permission needed"
 msgstr "Autorisation requise"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "phone"
+msgstr "téléphone"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Phone"
+msgstr "Téléphone"
+
 #: packages/core/src/app/screens/VaultSetup/components/SetupHeader.tsx
 msgid "Pick a master password to protect your vault."
 msgstr "Choisissez un mot de passe maître pour sécuriser votre coffre-fort."
@@ -3931,6 +4093,10 @@ msgstr "Épingle"
 msgid "PIN"
 msgstr "PIN"
 
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "PIN not used. Add this key again to use its PIN."
+msgstr "Code PIN non utilisé. Ajoutez à nouveau cette clé pour utiliser son code PIN."
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Pizza"
 msgstr "Pizza"
@@ -3946,6 +4112,14 @@ msgstr "Pointez votre appareil photo vers le code sur votre autre appareil"
 #: packages/core/src/app/entry-modes/attachments.tsx
 msgid "Popout to window to attach files"
 msgstr "Détacher dans une fenêtre pour joindre des fichiers"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Postal code"
+msgstr "Code postal"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Postcode"
+msgstr "Code postal"
 
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Posting is paused for this account"
@@ -3986,6 +4160,10 @@ msgstr "Fournisseur"
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Provider default"
 msgstr "Valeur par défaut du fournisseur"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Province"
+msgstr "Province"
 
 #: packages/core/src/app/entry-modes/ssh-key.tsx
 msgid "Public / private key pair"
@@ -4057,6 +4235,7 @@ msgstr "Reconnecter"
 #~ msgid "Recovery code is incorrect"
 #~ msgstr "Le code de récupération est incorrect"
 
+#: packages/core/src/app/entry-modes/identity.tsx
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Region"
 msgstr "Région"
@@ -4070,6 +4249,10 @@ msgstr "Région"
 #~ msgstr "Enregistrez une clé de sécurité ci-dessous avant de désactiver le mot de passe maître."
 
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Registering with this device takes one tap."
+msgstr "L'enregistrement avec cet appareil nécessite une seule pression."
+
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Registering with this device takes one tap. A security key takes two: one to create the key, then one to unlock its secret."
 msgstr "L’enregistrement avec cet appareil s’effectue en une seule touche. Une clé de sécurité en nécessite deux : une pour créer la clé, puis une pour déverrouiller son secret."
 
@@ -4080,6 +4263,10 @@ msgstr "Rejeter"
 #: packages/core/src/app/ErrorBoundary.tsx
 msgid "Reload"
 msgstr "Recharger"
+
+#: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
+msgid "Remember this password, then save the emergency code on the next screen. They're the only ways into your vault."
+msgstr "Mémorisez ce mot de passe, puis enregistrez le code d’urgence sur l’écran suivant. Ce sont les seuls moyens d’accéder à votre coffre."
 
 #: packages/core/src/app/screens/Settings/components/SupportSection.tsx
 msgid "Remind me every two weeks"
@@ -4171,6 +4358,10 @@ msgstr "Retrait…"
 msgid "Rename {0}"
 msgstr "Renommer {0}"
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Renews on {on} for {amount} plus tax"
+msgstr "Renouvellement le {on} pour {amount} plus taxes"
+
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Replace"
 msgstr "Remplacer"
@@ -4226,6 +4417,7 @@ msgid "Resolve sync conflicts first, or keep a copy here."
 msgstr "Résolvez d’abord les conflits de synchronisation, ou conservez une copie ici."
 
 #: packages/core/src/app/bulk-actions/archive.tsx
+#: packages/core/src/app/components/EntryRow.tsx
 #: packages/core/src/app/screens/EntryDetail/EntryDetail.tsx
 msgid "Restore"
 msgstr "Restaurer"
@@ -4259,6 +4451,10 @@ msgstr "Restaurer à partir d'une sauvegarde"
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Restore vault"
 msgstr "Restaurer le coffre"
+
+#: packages/core/src/app/routes/VaultHomeRoute.tsx
+msgid "Restored"
+msgstr "Restaurée"
 
 #: packages/core/src/app/bulk-actions/archive.tsx
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
@@ -4314,13 +4510,13 @@ msgstr "Renouvellement en cours…"
 msgid "Rotation failed and nothing was changed. Unlock and try again."
 msgstr "La rotation a échoué et rien n’a été modifié. Déverrouillez le coffre et réessayez."
 
-#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
-#~ msgid "Runs on schedule even while Bramble is locked"
-#~ msgstr "S’exécute selon le calendrier même lorsque Bramble est verrouillé"
-
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Rows"
 msgstr "Lignes"
+
+#: packages/core/src/app/screens/Settings/components/BackupSection.tsx
+#~ msgid "Runs on schedule even while Bramble is locked"
+#~ msgstr "S’exécute selon le calendrier même lorsque Bramble est verrouillé"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Runs quietly in the menu bar so scheduled backups happen without you opening the app."
@@ -4352,6 +4548,10 @@ msgstr "Sauvegarder {modeLabel}"
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Save a .kdbx you can open in KeePassXC or any KeePass app, under a password you pick."
 msgstr "Enregistrez un fichier .kdbx que vous pourrez ouvrir dans KeePassXC ou toute application KeePass, avec un mot de passe de votre choix."
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Save a card"
+msgstr "Enregistrer une carte"
 
 #: packages/core/src/app/screens/Settings/components/DataSection.tsx
 msgid "Save an encrypted .bramble copy of your vault. It still needs your master password to open."
@@ -4406,8 +4606,7 @@ msgstr "Enregistré {name} avec son code 2FA"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Saved logins open as soon as you click into a field."
-msgstr ""
-"Les connexions enregistrées s'ouvrent dès que vous cliquez dans un champ."
+msgstr "Les connexions enregistrées s'ouvrent dès que vous cliquez dans un champ."
 
 #. placeholder {0}: descriptor.label
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
@@ -4517,13 +4716,19 @@ msgstr "Note sécurisée"
 msgid "Security"
 msgstr "Sécurité"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Security key"
 msgstr "Clé de sécurité"
 
+#: packages/core/src/app/screens/Auth/Auth.tsx
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Security key PIN"
+msgstr "Code PIN de la clé de sécurité"
+
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
-#~ msgid "Security keys"
-#~ msgstr "Clés de sécurité"
+msgid "Security keys"
+msgstr "Clés de sécurité"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Security keys and biometric unlock are turned off. Your master password keeps working."
@@ -4643,13 +4848,23 @@ msgstr "Paramètres"
 msgid "Settings sections"
 msgstr "Sections des paramètres"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Share"
+msgstr "Partager"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Shortcut only"
 msgstr "Raccourci uniquement"
 
+#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 #: packages/core/src/app/screens/Settings/components/MailboxAccount.tsx
 msgid "Show"
 msgstr "Afficher"
+
+#. placeholder {0}: label.toLowerCase()
+#: packages/core/src/app/entry-modes/DetailField.tsx
+msgid "Show {0} in large type"
+msgstr "Afficher {0} en grands caractères"
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Show a save / update card in the corner of the page when you sign in with credentials Bramble doesn't have."
@@ -4737,6 +4952,10 @@ msgstr "Se connecter"
 msgid "Sign in and Bramble stores encrypted backups in its own {name} folder. Only ciphertext is uploaded, so {name} can't read anything in your vault."
 msgstr "Connectez-vous et Bramble stocke des sauvegardes chiffrées dans son propre dossier {name}. Seul le texte chiffré est envoyé, donc {name} ne peut rien lire dans votre coffre."
 
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Site name"
+msgstr "Nom du site"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Sites you've muted"
 msgstr "Sites mis en sourdine"
@@ -4819,6 +5038,10 @@ msgstr "Démarrer à l’ouverture de session"
 msgid "Start Bramble at login"
 msgstr "Démarrer Bramble à l’ouverture de session"
 
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "State"
+msgstr "État"
+
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Stays unlocked until you lock it or quit Bramble. The key is only kept in memory, so the next start asks once."
 msgstr "Le coffre reste déverrouillé jusqu'à ce que vous le verrouilliez ou quittiez Bramble. La clé n'est conservée qu'en mémoire : vous devrez donc le déverrouiller une fois au prochain démarrage."
@@ -4864,6 +5087,10 @@ msgstr "Stocker du texte sensible"
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Strawberry"
 msgstr "Fraise"
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "Street address"
+msgstr "Adresse postale"
 
 #: packages/core/src/app/components/ui/password-strength-meter.tsx
 msgid "Strength"
@@ -5196,6 +5423,10 @@ msgstr "Les seuls nouveaux éléments dans ce fichier sont des pièces jointes, 
 msgid "The other version"
 msgstr "L’autre version"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "The PINs don't match."
+msgstr "Les codes PIN ne correspondent pas."
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "the saved passphrase doesn't open it"
 msgstr "La phrase secrète enregistrée ne l’ouvre pas"
@@ -5233,8 +5464,8 @@ msgid "Theme"
 msgstr "Thème"
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
-msgid "There's no vendor reset. Memorize this password and keep the emergency code you'll get next somewhere safe. If you lose both, your vault can't be recovered."
-msgstr "Il n'y a aucune réinitialisation par le fournisseur. Mémorisez ce mot de passe et conservez le code d'urgence que vous recevrez ensuite en lieu sûr. Si vous perdez les deux, votre coffre ne pourra pas être récupéré."
+#~ msgid "There's no vendor reset. Memorize this password and keep the emergency code you'll get next somewhere safe. If you lose both, your vault can't be recovered."
+#~ msgstr "Il n'y a aucune réinitialisation par le fournisseur. Mémorisez ce mot de passe et conservez le code d'urgence que vous recevrez ensuite en lieu sûr. Si vous perdez les deux, votre coffre ne pourra pas être récupéré."
 
 #: packages/core/src/app/screens/VaultSetup/components/PasswordCard.tsx
 #~ msgid "There's no vendor reset. Memorize this password and keep the recovery code you'll get next somewhere safe. If you lose both, your vault can't be recovered."
@@ -5491,6 +5722,26 @@ msgstr "Ce fichier contenait {0} {noun}, mais aucun n'a correspondu à un format
 msgid "This file is too large to import ({sizeMb} MB; max {MAX_IMPORT_FILE_MB} MB)."
 msgstr "Ce fichier est trop volumineux pour être importé ({sizeMb} Mo ; maximum {MAX_IMPORT_FILE_MB} Mo)."
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "This key has a PIN now. Enter it to add the key."
+msgstr "Cette clé possède désormais un code PIN. Saisissez-le pour ajouter la clé."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "This key has no PIN yet."
+msgstr "Cette clé n'a pas encore de code PIN."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "This key has no PIN yet. Choose one."
+msgstr "Cette clé n'a pas encore de code PIN. Choisissez-en un."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "This key is already added."
+msgstr "Cette clé est déjà ajoutée."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "This key's PIN is blocked. Reset the key to use it again."
+msgstr "Le code PIN de cette clé est bloqué. Réinitialisez la clé pour l'utiliser à nouveau."
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "This login has a passkey"
 msgstr "Cette connexion dispose d'une clé de passe"
@@ -5564,6 +5815,7 @@ msgstr "Pouce levé"
 msgid "Timeout"
 msgstr "Délai dépassé"
 
+#: packages/core/src/app/entry-modes/identity.tsx
 #: packages/core/src/app/entry-modes/note.tsx
 msgid "Title"
 msgstr "Titre"
@@ -5681,6 +5933,18 @@ msgstr "Touch ID ou Apple Watch"
 #~ msgid "Touch ID was cancelled."
 #~ msgstr "Touch ID a été annulé."
 
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Touch the key you want to use"
+msgstr "Touchez la clé que vous souhaitez utiliser"
+
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Touch your security key"
+msgstr "Touchez votre clé de sécurité"
+
+#: packages/core/src/app/components/KeyStatusLine.tsx
+msgid "Touch your security key again"
+msgstr "Touchez à nouveau votre clé de sécurité"
+
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Train"
 msgstr "Train"
@@ -5753,6 +6017,10 @@ msgstr "Sous « Applications connectées et jetons d'API », créez un jeton ave
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Underscore (_)"
 msgstr "Tiret bas (_)"
+
+#: packages/core/src/app/routes/VaultHomeRoute.tsx
+msgid "Undo"
+msgstr "Annuler"
 
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Unicorn"
@@ -5853,8 +6121,8 @@ msgstr "Déverrouiller avec le code d’accès"
 #~ msgstr "Déverrouiller avec le code de récupération"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
-#~ msgid "Unlock with security key"
-#~ msgstr "Déverrouiller avec la clé de sécurité"
+msgid "Unlock with security key"
+msgstr "Déverrouiller avec la clé de sécurité"
 
 #: packages/core/src/app/screens/Auth/Auth.tsx
 msgid "Unlock with Touch ID"
@@ -5925,6 +6193,10 @@ msgstr "Déverrouille Bramble et n'est donc pas utilisé pour se connecter"
 msgid "Unnamed device"
 msgstr "Appareil non nommé"
 
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Unplug your key, plug it back in, and try again."
+msgstr "Débranchez votre clé, rebranchez-la et réessayez."
+
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Unsigned"
 msgstr "Non signé"
@@ -5948,6 +6220,10 @@ msgstr "Mettre à jour et redémarrer"
 #: packages/core/src/app/update-prompt-copy.tsx
 msgid "Update Bramble"
 msgstr "Mettre à jour Bramble"
+
+#: packages/core/src/app/entry-modes/unknown.tsx
+msgid "Update Bramble to open this"
+msgstr "Mettre à jour Bramble pour ouvrir cet élément"
 
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Update failed: {error}"
@@ -5987,6 +6263,14 @@ msgstr "Utilisez un code d’un appareil disposant de la nouvelle clé de ce cof
 msgid "Use a different language from your system"
 msgstr "Utilisez une langue différente de celle de votre système."
 
+#: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
+msgid "Use a security key like a YubiKey instead of typing your master password."
+msgstr "Utilisez une clé de sécurité comme une YubiKey au lieu de saisir votre mot de passe principal."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Use at least 4 characters."
+msgstr "Utilisez au moins 4 caractères."
+
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Use Bramble for every server"
 msgstr "Utiliser Bramble pour tous les serveurs"
@@ -6006,6 +6290,10 @@ msgstr "Chiffres uniquement."
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 #~ msgid "Use light, dark, or match your system"
 #~ msgstr "Utiliser clair, sombre ou assortir à votre système"
+
+#: packages/core/src/app/screens/Auth/Auth.tsx
+msgid "Use master password"
+msgstr "Utiliser le mot de passe principal"
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Use only digits, spaces or dashes."
@@ -6236,6 +6524,10 @@ msgstr "Nouveautés de la version {version}"
 msgid "When you click a login field"
 msgstr "Lorsque vous cliquez sur un champ de connexion"
 
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Windows asks for your key's PIN and a touch, twice."
+msgstr "Windows vous demande le code PIN de votre clé de sécurité et de la toucher, deux fois."
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 msgid "Windows Hello"
 msgstr "Windows Hello"
@@ -6249,12 +6541,17 @@ msgid "Word aliases include the site's name, which is easier to recognise but te
 msgstr "Les alias de type mot incluent le nom du site, ce qui les rend plus faciles à reconnaître, mais indique à toute personne qui voit l’adresse où vous l’avez utilisée. Les alias UUID ne révèlent rien."
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "Words"
 msgstr "Mots"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
-msgid "Words are easier to read aloud; characters are shorter."
-msgstr "Les mots sont plus faciles à lire à voix haute ; les caractères sont plus courts."
+#~ msgid "Words are easier to read aloud; characters are shorter."
+#~ msgstr "Les mots sont plus faciles à lire à voix haute ; les caractères sont plus courts."
+
+#: packages/core/src/app/screens/Settings/components/AliasSection.tsx
+msgid "Words are easier to read aloud; characters are shorter. A site name, like github@ for GitHub, shows where you used an address, to anyone who sees it."
+msgstr "Les mots sont plus faciles à lire à voix haute ; les caractères sont plus courts. Un nom de site, comme github@ pour GitHub, indique à toute personne qui le voit où vous avez utilisé une adresse."
 
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "Working…"
@@ -6263,6 +6560,10 @@ msgstr "En cours..."
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Write the year as YY or YYYY."
 msgstr "Saisir l’année au format AA ou AAAA."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Wrong PIN."
+msgstr "Code PIN incorrect."
 
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "Year (YY)"
@@ -6358,6 +6659,14 @@ msgstr "Votre enregistrement biométrique a changé ; la clé enregistrée sur c
 msgid "Your browser may ask for access to your vault file when you unlock."
 msgstr "Votre navigateur peut demander l'accès à votre fichier de coffre lors du déverrouillage."
 
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Your card couldn't be charged. Bramble tries again before your time ends."
+msgstr "Votre carte n’a pas pu être débitée. Bramble effectuera une nouvelle tentative avant la fin de votre période."
+
+#: packages/core/src/app/components/MailboxExpiryCard.tsx
+msgid "Your card needs attention"
+msgstr "Votre carte requiert votre attention"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "your device passcode"
 #~ msgstr "le code d’accès de votre appareil"
@@ -6381,6 +6690,22 @@ msgstr "Votre code d'urgence cesse de fonctionner. Un nouveau code ne s'affiche 
 #: packages/core/src/app/screens/Settings/components/SshAgentSection.tsx
 msgid "Your home folder's path is too long for the agent's socket."
 msgstr "Le chemin de votre dossier personnel est trop long pour la socket de l’agent."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Your key didn't answer in time. Try again."
+msgstr "Votre clé n'a pas répondu à temps. Réessayez."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Your key doesn't accept that PIN. Try a longer one."
+msgstr "Votre clé n'accepte pas ce code PIN. Essayez un code plus long."
+
+#: packages/core/src/app/hooks/useSecurityKeyPin.tsx
+msgid "Your key is still busy. Try again in a moment."
+msgstr "Votre clé est encore occupée. Réessayez dans un instant."
+
+#: packages/core/src/app/screens/Settings/components/SecurityKeyAddForm.tsx
+msgid "Your key keeps this PIN. Bramble never stores it."
+msgstr "Votre clé conserve ce code PIN. Bramble ne le stocke jamais."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Your master password was changed on another device. Change it here too."
@@ -6438,3 +6763,7 @@ msgstr "Votre coffre reste sur cet appareil, chiffré avec AES-256-GCM. Conserve
 #: packages/core/src/app/screens/Auth/Auth.tsx
 #~ msgid "Your vault stays on this device, encrypted with AES-256-GCM. Keep your master password and recovery code somewhere safe."
 #~ msgstr "Votre coffre reste sur cet appareil, chiffré avec AES-256-GCM. Gardez votre mot de passe maître et le code de récupération en lieu sûr."
+
+#: packages/core/src/app/entry-modes/identity.tsx
+msgid "ZIP code"
+msgstr "Code postal"

@@ -314,6 +314,31 @@ describe("parseOnePassword .1pif", () => {
 		});
 	});
 
+	// Discussion #318: a 1Password 6 export stopped at "Invalid Date", WebKit's wording for a date
+	// out of range. One such value must not cost the rest of the export.
+	it("keeps a date it can't place on a calendar as written, and imports the rest", () => {
+		const res = parseOnePassword(
+			pif(
+				{
+					typeName: "securenotes.SecureNote",
+					title: "Old note",
+					createdAt: 10_000_000_000_000,
+					updatedAt: 1_552_305_660,
+					secureContents: {
+						notesPlain: "kept",
+						sections: [{ fields: [{ k: "date", n: "since", t: "since", v: 10_000_000_000_000 }] }],
+					},
+				},
+				macLogin,
+			),
+		);
+		expect(res.imported).toHaveLength(2);
+		const note = res.imported[0];
+		expect(note?.customFields).toEqual([{ key: "since", value: "10000000000000" }]);
+		expect(note?.createdAt).toBeUndefined();
+		expect(note?.updatedAt).toBe(1_552_305_660_000);
+	});
+
 	it("leaves trash, tombstones and saved searches behind", () => {
 		const res = parseOnePassword(
 			pif(
@@ -427,5 +452,96 @@ describe("parseOnePassword zipped .1pif folder", () => {
 		expect(() => parseOnePassword(zipSync({ "other.txt": strToU8("nope") }))).toThrow(
 			"This doesn't look like a 1Password .1pux or .1pif export.",
 		);
+	});
+});
+
+// docs/identities.md, "Importing and exporting". An Identity as 1Password 7 writes it: section
+// fields by id, the address one structured value, the birth date in Unix seconds.
+describe("1pif identities", () => {
+	const record = {
+		typeName: "identities.Identity",
+		title: "Personal",
+		secureContents: {
+			firstname: "Ada",
+			sections: [
+				{
+					title: "Identification",
+					fields: [
+						{ k: "string", n: "firstname", t: "first name", v: "Ada" },
+						{ k: "string", n: "lastname", t: "last name", v: "Lovelace" },
+						{ k: "menu", n: "sex", t: "sex", v: "female" },
+						{ k: "date", n: "birthdate", t: "birth date", v: 651369600 },
+						{ k: "string", n: "company", t: "company", v: "Analytical Engines" },
+					],
+				},
+				{
+					title: "Address",
+					fields: [
+						{
+							k: "address",
+							n: "address",
+							t: "address",
+							v: { street: "12 St James's Square", city: "London", zip: "SW1Y 4JH", country: "gb" },
+						},
+						{ k: "phone", n: "defphone", t: "default phone", v: "+44 20 7946 0000" },
+					],
+				},
+				{
+					title: "Internet Details",
+					fields: [{ k: "string", n: "email", t: "email", v: "ada@example.com" }],
+				},
+			],
+		},
+	};
+
+	it("become identities, their other fields kept under their labels", () => {
+		const res = parseOnePassword(pif(record), { identities: true });
+		expect(res.imported[0]).toEqual({
+			type: "identity",
+			name: "Personal",
+			person: { first: "Ada", last: "Lovelace" },
+			email: "ada@example.com",
+			phone: "+44 20 7946 0000",
+			company: "Analytical Engines",
+			address: {
+				street: "12 St James's Square",
+				city: "London",
+				postalCode: "SW1Y 4JH",
+				country: "GB",
+			},
+			birthday: "1990-08-23",
+			customFields: [{ key: "sex", value: "female" }],
+		});
+	});
+
+	it("take an added email or phone field for the identity's own", () => {
+		const added = {
+			typeName: "identities.Identity",
+			title: "George",
+			secureContents: {
+				sections: [
+					{
+						title: "Identification",
+						fields: [{ k: "string", n: "firstname", t: "first name", v: "George" }],
+					},
+					{
+						title: "Internet Details",
+						fields: [
+							{ k: "email", n: "E-mail", t: "E-mail", v: "g@example.com" },
+							{ k: "phone", n: "Mobile", t: "Mobile", v: "4585555555" },
+						],
+					},
+				],
+			},
+		};
+		expect(parseOnePassword(pif(added), { identities: true }).imported[0]).toMatchObject({
+			type: "identity",
+			email: "g@example.com",
+			phone: "4585555555",
+		});
+	});
+
+	it("stay notes while identities are off", () => {
+		expect(parseOnePassword(pif(record)).imported[0]?.type).toBe("note");
 	});
 });

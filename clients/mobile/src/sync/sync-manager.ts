@@ -16,7 +16,6 @@ import {
 	type HybridClock,
 	hasSignedEntry,
 	makeClock,
-	mergeRemoteRoster,
 	type RosterEntry,
 	type RosterPayload,
 	type StorageAdapter,
@@ -34,7 +33,7 @@ import {
 import type { VaultSyncPort } from "@core/sync/apply-remote";
 import { blobArrived } from "@core/sync/blob-arrivals";
 import { answerBlobStatus } from "@core/sync/blob-status";
-import { withSyncGroupLock } from "@core/sync/group-lock";
+import { mergeRosterIntoGroup, withSyncGroupLock } from "@core/sync/group-lock";
 import { mayEnroll, mergeRosters } from "@core/sync/roster";
 import { syncKeyFor, vaultSyncGroups } from "@core/sync/sync-keys";
 import {
@@ -243,6 +242,9 @@ export async function syncDevicePublicKey(): Promise<string> {
 }
 
 let session: MeshSession | null = null;
+/** Where this device's invite stands: waiting for a device (or for the user's answer), or sending a
+ * vault the user let go. Null while no invite is open. */
+let invite: "waiting" | "sending" | null = null;
 
 /**
  * The pairing approval the host is waiting on. Mobile runs the transport in-process, so this is
@@ -315,16 +317,24 @@ export async function startEnrollInvite(opts: {
 		// Park the transfer on the user's answer: authenticated is not the same as authorized.
 		approve: (sas, label) =>
 			new Promise<boolean>((resolve) => {
-				pendingApproval = { sas: sas.digits, sasEmoji: sas.emoji, label, settle: resolve };
+				const settle = (approved: boolean) => {
+					if (approved) invite = "sending";
+					resolve(approved);
+				};
+				pendingApproval = { sas: sas.digits, sasEmoji: sas.emoji, label, settle };
 				emit({ kind: "enroll-approval", sas: sas.digits, sasEmoji: sas.emoji, label });
 			}),
 		// The window closed: refuse anything still parked on the prompt (nothing can be sent after
 		// this) and tell the UI, rather than leaving a dead prompt on screen.
 		onInviteExpired: () => {
+			invite = null;
 			settleApproval(false);
 			emit({ kind: "enroll-expired" });
 		},
-		onEnrollFailed: (message) => emit({ kind: "enroll-failed", message }),
+		onEnrollFailed: (message) => {
+			invite = null;
+			emit({ kind: "enroll-failed", message });
+		},
 		onEnrollAttemptFailed: (message) => emit({ kind: "enroll-attempt-failed", message }),
 		relayUrl: opts.relayUrl,
 		iceUrl: opts.iceUrl,
@@ -341,6 +351,7 @@ export async function startEnrollInvite(opts: {
 		// Sync starts on unlock, and only for a vault already in a group; a first pairing is what
 		// makes the group, so without this nothing synced until the next lock and unlock.
 		onEnrolled: (entryJson) => {
+			invite = null;
 			void (async () => {
 				if (vaultId) await addJoiner(vaultId, entryJson);
 				emit({ kind: "enrolled", entryJson });
@@ -348,6 +359,7 @@ export async function startEnrollInvite(opts: {
 			})();
 		},
 	});
+	invite = "waiting";
 }
 
 /** The inviter's material for admitting a joiner: a re-entered password and who is admitting. */
@@ -389,6 +401,7 @@ export async function startEnrollJoin(opts: {
 	const wasm = await loadSyncCrypto();
 	const { privateKey } = await deviceKeypair();
 	session?.stop();
+	invite = null;
 	session = await startEnroll("joiner", {
 		relayUrl: opts.relayUrl,
 		iceUrl: opts.iceUrl,
@@ -412,17 +425,39 @@ export async function stopSync(): Promise<void> {
 	settleApproval(false);
 	session?.stop();
 	session = null;
+	invite = null;
 	stopRosterSync(); // full teardown: halt ongoing roster sync too, not just enrollment
 	report("disconnected");
+}
+
+function closeInvite(line: string): void {
+	settleApproval(false); // a refusal, not an approval
+	session?.stop();
+	session = null;
+	invite = null;
+	report(line);
 }
 
 /** Stop listening for a joiner, leaving ongoing sync alone. The pairing modal closing must not
  * cost an already-paired device its live sync. See ShellAdapter.stopEnrollInvite. */
 export async function stopEnrollInvite(): Promise<void> {
-	settleApproval(false); // dismissing the UI is a refusal, not an approval
-	session?.stop();
-	session = null;
-	report("invite closed");
+	closeInvite("invite closed");
+}
+
+/**
+ * End an invite still waiting when the vault locks. It holds the vault key, the entries and the
+ * typed password, which a lock must not leave behind. A device on the approval prompt is refused,
+ * and the session ends itself once it has told that device. A vault the user approved finishes
+ * sending. Call once at boot; returns an unsubscribe.
+ */
+export function endInviteOnLock(): () => void {
+	return onVaultStateChange((locked) => {
+		if (!locked || invite !== "waiting") return;
+		if (!pendingApproval) return closeInvite("invite closed: the vault locked");
+		invite = null;
+		settleApproval(false);
+		report("invite closed: the vault locked");
+	});
 }
 
 // --- ongoing roster sync (continuous merge after enrollment) ---
@@ -539,16 +574,9 @@ async function startRoster(): Promise<void> {
 		report,
 		fetchLocalRoster,
 		pushRemoteRoster: async (rosterJson) => {
-			const wrote = await withSyncGroupLock(async () => {
-				const g = await mobileStorage.getMeta<GroupConfig>(groupMetaKey);
-				if (!g) return false;
-				await mobileStorage.setMeta(groupMetaKey, {
-					...g,
-					roster: mergeRemoteRoster(g.roster, decodeRoster(rosterJson)),
-				});
-				return true;
-			});
-			if (wrote) emit({ kind: "roster" });
+			if (await mergeRosterIntoGroup(mobileStorage, groupMetaKey, decodeRoster(rosterJson))) {
+				emit({ kind: "roster" });
+			}
 		},
 		fetchAdmission: () => admission.state(),
 		pushWaiting: async (json) => {
@@ -705,16 +733,7 @@ export function mailboxVaultDeps(vaultId: string): {
 			waitingSigKeys(liveWaiting(await admission.waiting(), await readRoster())),
 		// Merged again into what is stored now, as P2P's roster push does.
 		async writeRoster(roster) {
-			const wrote = await withSyncGroupLock(async () => {
-				const group = await mobileStorage.getMeta<GroupConfig>(groupMetaKey);
-				if (!group) return false;
-				await mobileStorage.setMeta(groupMetaKey, {
-					...group,
-					roster: mergeRemoteRoster(group.roster, roster),
-				});
-				return true;
-			});
-			if (wrote) emit({ kind: "roster" });
+			if (await mergeRosterIntoGroup(mobileStorage, groupMetaKey, roster)) emit({ kind: "roster" });
 		},
 		async verifyRoster(rosterJson, keepWaiting) {
 			const local = await readRoster();

@@ -30,6 +30,9 @@ Nothing secret goes behind a flag.
 - `/`: landing page (`src/pages/index.astro`)
 - `/privacy`: privacy policy (`src/pages/privacy.astro`)
 - `/support`: support / FAQ (`src/pages/support.astro`)
+- `/mailbox`: the mailbox's pitch and price (`src/pages/mailbox.astro`, its drawings in
+  `src/components/mailbox/`); the months and price come from `src/scripts/account/pricing.ts`,
+  which the account page uses too
 - `/docs`: help articles and search (`src/pages/docs/`, articles in `src/content/docs/`)
 - `/transparency`: the latest result of each public check (`src/pages/transparency.astro`), read
   from `/api/checks` (`functions/api/checks.ts`): the daily rebuilds and Sigsum monitor
@@ -100,6 +103,9 @@ next to the old, and name the commit the change landed in:
   `draft: true`. Quote the hash: YAML reads some as numbers.
 - A blog post about a change takes the same `since` and `sinceOn`. It shows in `astro dev` only
   until the release, then publishes dated by that release.
+- A component in `src/components/` can wrap markup in `<Since>` and `<Until>` too, as the download
+  box does for an install a release hasn't published yet. `pnpm docs:gates` reads those files as
+  text, so don't write a gate's tag name in a comment there.
 
 Released means a release tag (`1.41.0-chromium`, `0.20.0-desktop`, `1.27.0-build...-ios`)
 contains the commit, so there is no list to keep. Every finished release workflow redeploys the

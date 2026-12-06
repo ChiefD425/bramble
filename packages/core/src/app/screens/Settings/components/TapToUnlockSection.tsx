@@ -1,6 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Fingerprint, KeyRound, Zap } from "lucide-react";
 import { useCallback, useState } from "react";
+import { SecurityKeyError } from "../../../../adapters/security-key";
 import { useCan } from "../../../../context/PlatformContext";
 import { usePrefs } from "../../../../hooks/usePrefs";
 import { useVault } from "../../../../hooks/useVault";
@@ -11,8 +12,10 @@ import type { WebauthnKeyKind } from "../../../../vault/webauthn-ceremony";
 import { Button } from "../../../components/ui/button";
 import { InlineConfirm } from "../../../components/ui/inline-confirm";
 import { Toggle } from "../../../components/ui/toggle";
+import { securityKeyErrorText } from "../../../hooks/useSecurityKeyPin";
 import { useWebauthnHandoff, type WebauthnHandoff } from "../../../hooks/useWebauthnHandoff";
 import { Row } from "./primitives";
+import { SecurityKeyAddForm } from "./SecurityKeyAddForm";
 
 /**
  * Touch ID / Windows Hello and security keys in one list, because they are one mechanism: both
@@ -20,11 +23,12 @@ import { Row } from "./primitives";
  * registration ceremony differs, and incompatibly (see webauthn-ceremony.ts), which is why Add
  * asks which one rather than letting the OS dialog decide.
  *
- * Firefox shows the section but not the security-key option: it supports PRF for platform
- * authenticators only. See docs/security-keys.md.
+ * Each option shows where its kind of key can be added: Touch ID / Windows Hello in the browsers,
+ * security keys wherever `securityKeys` is on. See docs/security-keys-desktop-firefox.md.
  */
 export function TapToUnlockSection() {
 	const { webauthnKeys, registerWebauthnKey, revokeWebauthnKey } = useVault();
+	const canPlatformKeys = useCan("platformKeys");
 	const canSecurityKeys = useCan("securityKeys");
 	const { prefs, update } = usePrefs();
 	const { vaults, activeId } = useVaultRegistry();
@@ -45,7 +49,12 @@ export function TapToUnlockSection() {
 				setLabel("");
 				setAdding(false);
 			} catch (err) {
-				setError(String(err instanceof Error ? err.message : err));
+				// A key this vault already has is the one refusal with words of its own here.
+				setError(
+					err instanceof SecurityKeyError
+						? securityKeyErrorText(err, "add")
+						: String(err instanceof Error ? err.message : err),
+				);
 			} finally {
 				setBusy(null);
 			}
@@ -95,11 +104,15 @@ export function TapToUnlockSection() {
 		<>
 			<Row
 				icon={<Fingerprint className="w-4 h-4 text-primary" />}
-				title={t`Tap to unlock`}
+				// The desktop app: its own Touch ID / Windows Hello row sits right below, so "Tap to
+				// unlock" would read as that. Security keys are all this section holds there.
+				title={canPlatformKeys ? t`Tap to unlock` : t`Security keys`}
 				subtitle={
-					canSecurityKeys
-						? t`Use Touch ID, Windows Hello or a security key like a YubiKey instead of typing your master password.`
-						: t`Use Touch ID or Windows Hello instead of typing your master password.`
+					!canPlatformKeys
+						? t`Use a security key like a YubiKey instead of typing your master password.`
+						: canSecurityKeys
+							? t`Use Touch ID, Windows Hello or a security key like a YubiKey instead of typing your master password.`
+							: t`Use Touch ID or Windows Hello instead of typing your master password.`
 				}
 			>
 				{!adding ? (
@@ -121,7 +134,7 @@ export function TapToUnlockSection() {
 					{webauthnKeys.map((k) => (
 						<li
 							key={k.slotIdB64}
-							className="flex items-center justify-between gap-3 text-xs rounded-md border border-border/40 px-3 py-1.5"
+							className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs rounded-md border border-border/40 px-3 py-1.5"
 						>
 							<span className="flex items-center gap-2 min-w-0">
 								{k.kind === "platform" ? (
@@ -162,6 +175,13 @@ export function TapToUnlockSection() {
 									</Button>
 								)}
 							/>
+							{/* Added before keys had to use their PIN, and read without it since: a thief
+							    holding the key needs no PIN. Adding it again asks for one. */}
+							{k.kind === "securityKey" && k.uv === false && (
+								<p className="basis-full text-muted-foreground">
+									<Trans>PIN not used. Add this key again to use its PIN.</Trans>
+								</p>
+							)}
 						</li>
 					))}
 				</ul>
@@ -185,7 +205,11 @@ export function TapToUnlockSection() {
 				</div>
 			)}
 
-			{adding && (
+			{adding && !canPlatformKeys && (
+				<SecurityKeyAddForm onDone={() => setAdding(false)} onCancel={() => setAdding(false)} />
+			)}
+
+			{adding && canPlatformKeys && (
 				<div className="ml-12 mt-3 space-y-2">
 					<input
 						type="text"
@@ -229,10 +253,14 @@ export function TapToUnlockSection() {
 						</Button>
 					</div>
 					<p className="text-[0.6875rem] text-muted-foreground">
-						<Trans>
-							Registering with this device takes one tap. A security key takes two: one to create
-							the key, then one to unlock its secret.
-						</Trans>
+						{canSecurityKeys ? (
+							<Trans>
+								Registering with this device takes one tap. A security key takes two: one to create
+								the key, then one to unlock its secret.
+							</Trans>
+						) : (
+							<Trans>Registering with this device takes one tap.</Trans>
+						)}
 					</p>
 				</div>
 			)}

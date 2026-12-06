@@ -204,3 +204,30 @@ describe("toListItem conflict", () => {
 		);
 	});
 });
+
+// One entry the list can't project used to throw out of the whole list, leaving the vault on the
+// error screen. See docs/identities.md, "Rolling out without breaking older apps".
+describe("an entry the list can't project", () => {
+	it("a login missing urls still lists", () => {
+		const broken = { id: "b1", type: "login", name: "x", username: "u", password: "p" };
+		const item = toListItem(broken as unknown as Entry, true);
+		expect(item.secondary).toBe("Can't show this entry");
+		expect(item.copyItems).toEqual([]);
+		expect(item.name).toBe("x");
+	});
+
+	it("a type a newer build made lists as one to update for", () => {
+		const wifi = { id: "w1", type: "wifi", name: "Home", network: { ssid: "home" } };
+		const item = toListItem(wifi as unknown as Entry, true);
+		expect(item.secondary).toBe("Update Bramble to open this");
+		expect(item.copyItems).toEqual([]);
+	});
+});
+
+describe("read-only rows", () => {
+	it("a newer type's row is read-only, a login's isn't", () => {
+		const wifi = { id: "w1", type: "wifi", name: "Home" };
+		expect(toListItem(wifi as unknown as Entry, true).readOnly).toBe(true);
+		expect(toListItem(login(), true).readOnly).toBeUndefined();
+	});
+});

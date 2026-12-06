@@ -199,6 +199,28 @@ afterEach(() => {
 	delete (document as { elementFromPoint?: unknown }).elementFromPoint;
 });
 
+describe("the browser's own dropdown", () => {
+	it("is left alone over an identity token under an identity menu, and quieted under any other", async () => {
+		document.body.innerHTML =
+			'<input id="g" autocomplete="given-name"><input id="t" type="tel" autocomplete="tel">' +
+			'<input id="u" type="email" autocomplete="email">';
+		const given = document.getElementById("g") as HTMLInputElement;
+		const tel = document.getElementById("t") as HTMLInputElement;
+		const user = document.getElementById("u") as HTMLInputElement;
+		for (const el of [given, tel, user]) stubRect(el, BOX);
+		picker.showMatches([MATCH], given, { identity: true });
+		await frame();
+		expect(given.getAttribute("autocomplete")).toBe("given-name");
+		picker.showMatches([MATCH], tel);
+		await frame();
+		expect(tel.getAttribute("autocomplete")).toBe("off");
+		picker.showMatches([MATCH], user, { identity: true });
+		await frame();
+		expect(user.getAttribute("autocomplete")).toBe("off");
+		picker.remove();
+	});
+});
+
 describe("picker: losing the anchor field", () => {
 	it("sits under a field that is still there", async () => {
 		await openOnField();
@@ -339,6 +361,15 @@ describe("picker: only the iframe's port can pick", () => {
 		await settle();
 
 		expect(picks).toEqual([]);
+	});
+
+	it("passes what an identity pick fills to the iframe", async () => {
+		const { posts, field } = await setup();
+		picker.showMatches([MATCH], field, { fills: "Fills name and email" });
+		await settle();
+		expect(posts).toContainEqual(
+			expect.objectContaining({ type: "RENDER_MATCHES", fills: "Fills name and email" }),
+		);
 	});
 
 	// #213: the new-login row rides the same port, and a render with it counts one more row.
@@ -622,6 +653,20 @@ describe("picker: the shadow fallback", () => {
 		picker.onPick((id, otpOnly) => picks.push([id, otpOnly]));
 		return { field, picks };
 	}
+
+	it("draws in the Theme setting's scheme, which with nothing stored follows the OS", () => {
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query === "(prefers-color-scheme: dark)",
+			addEventListener: () => {},
+		}));
+		try {
+			const { field } = setup();
+			const { row } = fallBack(field);
+			expect(row.closest(".tp-dropdown")?.classList.contains("tp-dark")).toBe(true);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 
 	it("takes a real click on a visible row", () => {
 		const { field, picks } = setup();

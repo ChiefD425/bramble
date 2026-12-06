@@ -214,6 +214,17 @@ export function mergeRemoteRoster(
 	return mergeRosters(local, sanitizeRemoteRoster(remote, now));
 }
 
+/** `mergeRemoteRoster`, or null when it changes nothing: a write of the same roster would only
+ * wake everything watching the group (the mailbox runs a round for each). */
+export function mergeRemoteRosterChange(
+	local: RosterPayload,
+	remote: RosterPayload,
+	now: number = Date.now(),
+): RosterPayload | null {
+	const merged = mergeRemoteRoster(local, remote, now);
+	return encodeRoster(merged) === encodeRoster(local) ? null : merged;
+}
+
 /**
  * Judge a REMOTELY-received roster's device entries before merge (Item A). Drops entries that fail
  * Ed25519 verification or violate the TOFU id->key binding, so a compromised member cannot
@@ -323,6 +334,27 @@ export function alsoRemoved(roster: RosterPayload, id: string): RosterEntry[] {
 	if (!target) return [];
 	const keys = new Set(keysOf(target));
 	return active.filter((d) => d.id !== id && onRevokedKey(d, keys, roster.records ?? []));
+}
+
+/**
+ * This device's old rows: active entries holding its key under an id it no longer uses. A desktop
+ * or phone keeps one key for every vault, so one that left a group and joined it again sits there
+ * twice. None unless the roster holds it under `own.id`, and never an id in `inUse`, which another
+ * of its vaults still uses.
+ */
+export function staleSelves(
+	roster: RosterPayload,
+	own: { id: string; publicKey: string },
+	inUse: ReadonlySet<string> = new Set(),
+): RosterEntry[] {
+	const active = activeDevices(roster);
+	if (!active.some((d) => d.id === own.id && d.publicKey === own.publicKey)) return [];
+	return active.filter((d) => d.id !== own.id && d.publicKey === own.publicKey && !inUse.has(d.id));
+}
+
+/** Retire rows by id alone, keeping their keys, which another row still uses. */
+export function retireRows(roster: RosterPayload, ids: string[], stamp: () => Hlc): RosterPayload {
+	return mergeRosters(roster, { devices: [], revoked: ids.map((id) => ({ id, hlc: stamp() })) });
 }
 
 /** The currently active member devices (not revoked). */

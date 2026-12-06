@@ -1,10 +1,12 @@
-Neu in dieser Version:
+Was ist neu in dieser Version:
 
-- Mit der Textgröße in Einstellungen → Allgemein machen Sie den Text von Bramble größer oder kleiner, und Bramble folgt jetzt den Einstellungen Ihres Geräts für Textgröße, Kontrast und reduzierte Bewegung.
-- Wechseln Sie Tresore über das Menü oben, geben Sie jedem Tresor eine Farbe und verschieben oder kopieren Sie Einträge in einen anderen Tresor.
-- Notizen lassen sich jetzt formatieren, mit einer Symbolleiste und einer Vorschau.
-- Bramble entfernt jetzt verborgene Details wie den Aufnahmeort aus Fotos und Dokumenten, die Sie anhängen. Ausschalten können Sie das mit „Metadaten bereinigen“ in Einstellungen → Sicherheit.
-- Wenn Sie ein Gerät verlieren, ändert „Geheimnis rotieren“ in Einstellungen → Sicherheit den Schlüssel Ihres Tresors, sodass das verlorene Gerät nichts mehr öffnen kann, was Sie danach speichern.
-- Sicherheitsupdates für die Bibliotheken, auf denen die App basiert.
+- Eintrag über das ⋮-Menü in der Liste archivieren, mit Rückgängig-Funktion. Auf dieselbe Weise aus Ihren archivierten Einträgen wiederherstellen.
+- Passwort in großer Schrift anzeigen, um es auf einem Bildschirm abzulesen, während Sie es auf einem anderen eingeben.
+- Das Kopieren oder Teilen eines Kopplungscodes sperrt Bramble nicht mehr und bricht die Einladung nicht mehr ab. Ein Gerät, das erneut beitritt, ersetzt seinen alten Eintrag, statt doppelt angezeigt zu werden.
+- Geräte, die einander nicht direkt erreichen können, synchronisieren jetzt über das Relay, statt es endlos zu versuchen.
+- Importe aus 1Password 7 und älter brechen nicht mehr bei einem Datum ab, das sie nicht lesen können.
+- E-Mail-Aliasse mit benutzerdefinierter Domain können nach der Website benannt werden, und SimpleLogin behält Ihren Alias-Stil bei, sobald Sie eine Domain gewählt haben.
+- Beim Ausfüllen eines Passworts werden Logins für die eigene Subdomain der jeweiligen Seite zuerst aufgeführt.
+- Verschiedene Verbesserungen der Benutzeroberfläche.
 
 Kein Konto erforderlich, und alles, was Ihr Gerät verlässt, ist Ende-zu-Ende-verschlüsselt.

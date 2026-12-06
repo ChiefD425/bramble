@@ -3,10 +3,17 @@ import {
 	type BrowserContext,
 	type CDPSession,
 	expect,
+	type Frame,
+	type Locator,
 	type Page,
 	type Worker,
 } from "@playwright/test";
-import { markMetrics } from "../../clients/extension/src/content/mark";
+import {
+	endPaddingInUse,
+	markBaseInset,
+	markMetrics,
+	reservedAtEnd,
+} from "../../clients/extension/src/content/mark";
 
 export const optionsUrl = (id: string) => `chrome-extension://${id}/options.html`;
 export const popupUrl = (id: string) => `chrome-extension://${id}/popup.html`;
@@ -43,9 +50,13 @@ export async function createVault(page: Page, extensionId: string, password = ST
 	await expect(page.getByRole("heading", { name: /Vault ready/i })).toBeVisible();
 }
 
-/** Open the popup UI and wait for the app to mount. */
-export async function openPopup(page: Page, extensionId: string) {
-	await page.goto(popupUrl(extensionId));
+/** Open the popup UI and wait for the app to mount. `detached` opens it as the pop-out window. */
+export async function openPopup(
+	page: Page,
+	extensionId: string,
+	opts: { detached?: boolean } = {},
+) {
+	await page.goto(`${popupUrl(extensionId)}${opts.detached ? "?detached=1" : ""}`);
 	await expect(page.locator("#root")).not.toBeEmpty();
 }
 
@@ -160,6 +171,52 @@ export async function seedExampleCard(popup: Page) {
 	await expect(popup.getByText("Personal Visa")).toBeVisible();
 }
 
+/** Turn identities on for this install (the identityEntries flag is off until its flip) and reload
+ *  the popup so its add menu offers them. */
+export async function enableIdentities(popup: Page) {
+	await popup.evaluate(() =>
+		chrome.storage.local.set({ "dev.flagOverrides": { identityEntries: true } }),
+	);
+	await popup.reload();
+	await expect(popup.locator("#root")).not.toBeEmpty();
+}
+
+export interface SeededIdentity {
+	name: string;
+	first: string;
+	last: string;
+	email: string;
+	street: string;
+	city: string;
+	region: string;
+	postal: string;
+	/** ISO 3166-1 alpha-2. */
+	country: string;
+}
+
+/** Add an identity through the popup's editor, as a person would. */
+export async function seedIdentity(popup: Page, who: SeededIdentity) {
+	await popup.getByRole("button", { name: /Add New/i }).click();
+	await popup.getByRole("button", { name: /Name, address, phone and email/i }).click();
+	await popup.getByLabel("Name", { exact: true }).fill(who.name);
+	await popup.getByLabel("First name", { exact: true }).fill(who.first);
+	await popup.getByLabel("Last name", { exact: true }).fill(who.last);
+	await popup.getByLabel("Email", { exact: true }).fill(who.email);
+	await popup.getByLabel("Country or region", { exact: true }).selectOption(who.country);
+	await popup.getByLabel("Street address", { exact: true }).fill(who.street);
+	await popup.getByLabel("City", { exact: true }).fill(who.city);
+	// A list to pick from where the country has one (Canada, the US, Australia), else typed.
+	const region = popup.getByLabel(who.country === "US" ? "State" : "Province", { exact: true });
+	if ((await region.evaluate((el) => el.tagName)) === "SELECT")
+		await region.selectOption({ label: who.region });
+	else await region.fill(who.region);
+	await popup
+		.getByLabel(who.country === "US" ? "ZIP code" : "Postal code", { exact: true })
+		.fill(who.postal);
+	await popup.getByRole("button", { name: /^Save/i }).click();
+	await expect(popup.getByText(who.name, { exact: true }).first()).toBeVisible();
+}
+
 /** A second card, so a pick has something to be switched away from (and an order to change). */
 export async function seedSecondCard(popup: Page) {
 	await popup.getByRole("button", { name: /Add New/i }).click();
@@ -203,16 +260,41 @@ async function withCornerNode<T>(
 	selector: string,
 	use: (cdp: CDPSession, nodeId: number) => Promise<T>,
 ): Promise<T> {
+	return withShadowNode(page, "bramble-corner-prompt", selector, use);
+}
+
+/** Run `use` on the first node matching `selector` in the closed shadow root of host `#hostId`. */
+async function withShadowNode<T>(
+	page: Page,
+	hostId: string,
+	selector: string,
+	use: (cdp: CDPSession, nodeId: number) => Promise<T>,
+): Promise<T> {
 	const cdp = await page.context().newCDPSession(page);
 	try {
 		const { root } = await cdp.send("DOM.getDocument", { depth: -1, pierce: true });
-		const shadow = findById(root, "bramble-corner-prompt")?.shadowRoots?.[0];
-		if (!shadow) throw new Error("corner prompt is not mounted");
+		const shadow = findById(root, hostId)?.shadowRoots?.[0];
+		if (!shadow) throw new Error(`#${hostId} is not mounted`);
 		const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: shadow.nodeId, selector });
 		return await use(cdp, nodeId);
 	} finally {
 		await cdp.detach();
 	}
+}
+
+/** The on-screen size of `selector` inside the mark drawn on `field` (a top-frame field). */
+export async function markPartSize(
+	page: Page,
+	field: Locator,
+	selector: string,
+): Promise<{ width: number; height: number }> {
+	const id = await markHostId(field);
+	if (!id) throw new Error("the field has no mark");
+	return withShadowNode(page, id, selector, async (cdp, nodeId) => {
+		if (!nodeId) throw new Error(`the mark has no ${selector}`);
+		const { model } = await cdp.send("DOM.getBoxModel", { nodeId });
+		return { width: model.width, height: model.height };
+	});
 }
 
 /** Send a real mouse click to the centre of the corner prompt's `selector`. */
@@ -279,6 +361,27 @@ export async function cornerBox(
 		const q = quads[0];
 		if (!q) throw new Error(`${selector} is not rendered`);
 		return { x: q[0]!, y: q[1]!, width: q[4]! - q[0]!, height: q[5]! - q[1]! };
+	});
+}
+
+/** The corner prompt's `selector` as painted: its background and text colours, and whether it is in
+ *  the dark scheme. */
+export async function cornerColors(
+	page: Page,
+	selector: string,
+): Promise<{ background: string; ink: string; dark: boolean }> {
+	return withCornerNode(page, selector, async (cdp, nodeId) => {
+		if (!nodeId) throw new Error(`corner prompt has no ${selector}`);
+		const { object } = await cdp.send("DOM.resolveNode", { nodeId });
+		const { result } = await cdp.send("Runtime.callFunctionOn", {
+			objectId: object.objectId,
+			functionDeclaration: `function () {
+				const cs = getComputedStyle(this);
+				return { background: cs.backgroundColor, ink: cs.color, dark: this.classList.contains("tp-dark") };
+			}`,
+			returnByValue: true,
+		});
+		return result.value as { background: string; ink: string; dark: boolean };
 	});
 }
 
@@ -489,15 +592,65 @@ export async function downloadAttachment(popup: Page, entry: string, file: strin
 	return saved;
 }
 
-/** The centre of the in-field mark on a field whose viewport box is `box`, at its first inset.
- *  The extension sizes and places the mark from the field's height (content/mark.ts). */
-export function markCenter(
-	box: { x: number; y: number; width: number; height: number },
-	rtl = false,
-): { x: number; y: number } {
-	const { inset, button } = markMetrics(box.height);
+/** The id of the drawn mark host pinned over `field`, or "" when it has none. A mark's host takes
+ *  its field's box, which is how a test tells one field's mark from another's. */
+function markHostId(field: Locator): Promise<string> {
+	return field.evaluate((el) => {
+		const r = el.getBoundingClientRect();
+		const near = (a: number, b: number) => Math.abs(a - b) < 1.5;
+		const host = [...document.querySelectorAll<HTMLElement>('div[id^="bmk-"]')].find((h) => {
+			if (h.style.display === "none") return false;
+			const b = h.getBoundingClientRect();
+			return (
+				near(b.left, r.left) &&
+				near(b.top, r.top) &&
+				near(b.width, r.width) &&
+				near(b.height, r.height)
+			);
+		});
+		return host?.id ?? "";
+	});
+}
+
+/** The mark drawn on `field`, once it is there. Its host is in the field's own document. */
+export async function markOn(field: Locator, timeout = 10_000): Promise<Locator> {
+	await expect.poll(() => markHostId(field), { timeout }).not.toBe("");
+	const id = await markHostId(field);
+	const handle = await field.elementHandle();
+	const frame = await handle?.ownerFrame();
+	await handle?.dispose();
+	if (!frame) throw new Error("the field has no frame");
+	return frame.locator(`#${id}`);
+}
+
+/** The marks drawn in `scope`: one per field with something to offer, hidden ones aside. */
+export function drawnMarks(scope: Page | Frame): Locator {
+	return scope.locator('div[id^="bmk-"]:visible');
+}
+
+/** The centre of the in-field mark's first spot on `field`, in the page's viewport. The extension
+ *  sizes the mark from the field's height and starts it past what the field reserves at its end
+ *  (content/mark.ts); this reads the same computed style. */
+export async function markCenter(field: Locator): Promise<{ x: number; y: number }> {
+	const box = (await field.boundingBox())!;
+	const style = await field.evaluate((el) => {
+		const cs = getComputedStyle(el);
+		return {
+			rtl: cs.direction === "rtl",
+			paddingStart: Number.parseFloat(cs.paddingInlineStart) || 0,
+			paddingEnd: Number.parseFloat(cs.paddingInlineEnd) || 0,
+			backgroundImage: cs.backgroundImage,
+			backgroundRepeat: cs.backgroundRepeat,
+			backgroundPositionX: cs.backgroundPositionX,
+			backgroundSize: cs.backgroundSize,
+		};
+	});
+	const paddingInUse = await field.evaluate(endPaddingInUse);
+	const reserved = reservedAtEnd({ ...style, width: box.width, paddingInUse, edgeReveal: false });
+	const inset = markBaseInset(box.width, box.height, reserved);
+	const { button } = markMetrics(box.height);
 	return {
-		x: rtl ? box.x + inset + button / 2 : box.x + box.width - inset - button / 2,
+		x: style.rtl ? box.x + inset + button / 2 : box.x + box.width - inset - button / 2,
 		y: box.y + box.height / 2,
 	};
 }

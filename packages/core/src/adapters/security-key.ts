@@ -1,0 +1,49 @@
+/**
+ * A security key's PIN typed into Bramble itself, for a platform that talks to the key directly
+ * and so has no OS or browser dialog to ask for it: the desktop app on macOS and Linux. The PIN
+ * goes with the request; this adapter only says what the key needs next and whether one is
+ * plugged in. Absent everywhere else. See docs/security-keys-desktop-firefox.md.
+ */
+
+/** What the key needs from the user right now. */
+export interface SecurityKeyStatus {
+	/** "touch-again": a second touch while a key is added, which most keys want for its secret. */
+	state: "insert" | "touch" | "touch-again" | "choose" | "done";
+}
+
+export interface SecurityKeyPinAdapter {
+	/** Follow the request in flight; returns an unsubscribe. */
+	onStatus(cb: (status: SecurityKeyStatus) => void): () => void;
+	/** Whether a security key is plugged in, so the unlock screen can ask for its PIN first. */
+	keyPresent(): Promise<boolean>;
+	cancel(): Promise<void>;
+}
+
+/** Why a key request came back, for the screen to say in place. */
+export type SecurityKeyTrouble =
+	| "wrong"
+	| "blocked"
+	| "auth-blocked"
+	| "not-set"
+	| "required"
+	| "policy"
+	/** Linux without the FIDO udev rules: the key is there, but this user may not open it. */
+	| "no-access"
+	/** An earlier request still holds the key. */
+	| "busy"
+	/** The key already unlocks this vault: the same key would only be added twice. */
+	| "already-added"
+	/** Windows saved the new key to a phone or to this PC instead of a security key. */
+	| "not-security-key";
+
+export class SecurityKeyError extends Error {
+	constructor(
+		readonly trouble: SecurityKeyTrouble,
+		message: string,
+		/** PIN tries left before the key blocks it, when the key says. */
+		readonly attemptsLeft?: number,
+	) {
+		super(message);
+		this.name = "SecurityKeyError";
+	}
+}

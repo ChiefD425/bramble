@@ -522,3 +522,51 @@ describe("toKdbxExport", () => {
 		]);
 	});
 });
+
+// An entry a newer Bramble made: a KDBX export must not drop what this build can't name.
+describe("toKdbxEntries: a type this build doesn't know", () => {
+	it("writes each of its fields as a string field", () => {
+		const wifi = {
+			type: "wifi",
+			name: "Home",
+			network: { ssid: "home-net", security: "WPA3" },
+			password: "pw",
+		} as unknown as EntryData;
+		expect(value(wifi, "Title")).toBe("Home");
+		expect(value(wifi, "network.ssid")).toBe("home-net");
+		expect(value(wifi, "network.security")).toBe("WPA3");
+		expect(value(wifi, "password")).toBe("pw");
+	});
+});
+
+describe("toKdbxEntries: identities", () => {
+	const identity = {
+		type: "identity",
+		name: "Personal",
+		person: { title: "Dr", first: "Ada", last: "Lovelace" },
+		email: "ada@example.com",
+		phone: "+44 20 7946 0000",
+		address: {
+			street: "12 St James's Square\nFlat 2",
+			city: "London",
+			postalCode: "SW1Y 4JH",
+			country: "GB",
+		},
+		birthday: "1815-12-10",
+		customFields: [{ key: "Passport", value: "P123", hidden: true }],
+	} as unknown as EntryData;
+
+	it("writes each detail as a named field, the street's lines kept", () => {
+		expect(value(identity, "Title")).toBe("Personal");
+		expect(value(identity, "Honorific")).toBe("Dr");
+		expect(value(identity, "First name")).toBe("Ada");
+		expect(value(identity, "Last name")).toBe("Lovelace");
+		expect(value(identity, "Email")).toBe("ada@example.com");
+		expect(value(identity, "Street")).toBe("12 St James's Square\nFlat 2");
+		expect(value(identity, "Postal code")).toBe("SW1Y 4JH");
+		expect(value(identity, "Country")).toBe("GB");
+		expect(value(identity, "Birthday")).toBe("1815-12-10");
+		expect(isProtected(identity, "Passport")).toBe(true);
+		expect(value(identity, "person.first")).toBeUndefined();
+	});
+});

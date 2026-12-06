@@ -6,6 +6,7 @@ import {
 	cornerBox,
 	createVault,
 	markCenter,
+	markOn,
 	openPopup,
 	seedExampleCard,
 	seedExampleLogin,
@@ -103,6 +104,19 @@ async function dragSelect(page: Page, from: string, to: string): Promise<string>
 	await page.mouse.move(end.x + end.width - 2, end.y + end.height - 2, { steps: 8 });
 	await page.mouse.up();
 	return page.evaluate(() => String(window.getSelection()));
+}
+
+/** How many nodes the accessibility tree exposes whose name starts with `name`. */
+async function exposedNamed(page: Page, name: string): Promise<number> {
+	const cdp = await page.context().newCDPSession(page);
+	try {
+		const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as {
+			nodes: { ignored?: boolean; name?: { value?: unknown } }[];
+		};
+		return nodes.filter((n) => !n.ignored && String(n.name?.value ?? "").startsWith(name)).length;
+	} finally {
+		await cdp.detach();
+	}
 }
 
 /** Every name in the page's accessibility tree, closed shadow roots included. */
@@ -365,15 +379,18 @@ test("the in-field mark's badge and pick chip are read out, and the page finds a
 		{ "content-type": "text/html" },
 	);
 	await page.goto("https://example.com/login");
-	const mark = page.locator('div[id^="bmk-"]');
 	await expect(async () => {
 		await page.locator("#user").click();
-		await expect(mark).toBeVisible({ timeout: 2000 });
+		await markOn(page.locator("#user"), 2000);
 	}).toPass({ timeout: 20_000 });
+	await markOn(page.locator("#pass"));
 	// The button's name says what a click does, and carries the badge's count.
 	await expect.poll(() => accessibleNames(page)).toContain("Bramble: show the autofill menu (1)");
+	// Both fields wear a mark, but only the one on the field the user is in is read out: the
+	// other is the same button with nothing to say which field it is for.
+	await expect.poll(() => exposedNamed(page, "Bramble: show the autofill menu")).toBe(1);
 
-	const at = markCenter((await page.locator("#user").boundingBox())!);
+	const at = await markCenter(page.locator("#user"));
 	await page.mouse.click(at.x, at.y);
 	const frame = () => page.frames().find((f) => f.url().includes("autofill-ui.html"));
 	await expect.poll(frame, { timeout: 10_000 }).toBeDefined();

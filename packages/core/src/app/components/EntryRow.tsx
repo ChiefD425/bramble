@@ -1,6 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
 	AlertTriangle,
+	Archive,
+	ArchiveRestore,
 	Check,
 	Copy,
 	CopyPlus,
@@ -23,6 +25,8 @@ import { breakable } from "./ui/breakable";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { InlineConfirm } from "./ui/inline-confirm";
+import { useMenuPlacement } from "./ui/menu-placement";
+import { cn } from "./ui/utils";
 
 interface EntryRowProps {
 	id: string;
@@ -46,12 +50,17 @@ interface EntryRowProps {
 	/** Login-only: an http(s) URL from `launchableUrl`, shown as an open-website button. */
 	launchUrl?: string;
 	onSelect: (id: string) => void;
-	onEdit: (id: string) => void;
+	// Absent for an entry this build can only show (a type a newer build made).
+	onEdit?: (id: string) => void;
 	onDelete: (id: string) => Promise<void>;
 	/** Open a new entry seeded from this one (#259). */
 	onDuplicate?: (id: string) => void;
 	/** Attach a file to this entry (#260). Absent where files can't be added. */
 	onAttach?: (id: string) => void;
+	/** Listed in the archive view: the menu offers Restore instead of Archive. */
+	archived?: boolean;
+	/** Archive or restore this entry (#304). Reversible, so it runs without a confirmation. */
+	onSetArchived?: (id: string, archived: boolean) => void;
 	/** Called after a successful quick-copy, to record the entry as recently used. */
 	onUse?: (id: string) => void;
 	/** Fill this login into the page behind Bramble's window; set only on rows matched to it. */
@@ -88,6 +97,8 @@ export const EntryRow = memo(function EntryRow({
 	onDelete,
 	onDuplicate,
 	onAttach,
+	archived = false,
+	onSetArchived,
 	onUse,
 	onFill,
 	highlighted,
@@ -110,6 +121,10 @@ export const EntryRow = memo(function EntryRow({
 	const passkeyLabel = passkeys === 1 ? t`Holds a passkey` : t`Holds ${passkeys} passkeys`;
 	const copyRef = useRef<HTMLDivElement>(null);
 	const moreRef = useRef<HTMLDivElement>(null);
+	const copyMenuRef = useRef<HTMLDivElement>(null);
+	const moreMenuRef = useRef<HTMLDivElement>(null);
+	const copyMenuSide = useMenuPlacement(copyOpen, copyRef, copyMenuRef);
+	const moreMenuSide = useMenuPlacement(moreOpen, moreRef, moreMenuRef);
 	// Whether the click now toggling the row held Shift. Read from the click, since the
 	// checkbox only reports a change event, which carries no modifier keys.
 	const shift = useRef(false);
@@ -150,7 +165,7 @@ export const EntryRow = memo(function EntryRow({
 
 	const handleEdit = () => {
 		setMoreOpen(false);
-		onEdit(id);
+		onEdit?.(id);
 	};
 	const handleShowReused = () => {
 		setMoreOpen(false);
@@ -164,6 +179,10 @@ export const EntryRow = memo(function EntryRow({
 	const handleAttach = () => {
 		setMoreOpen(false);
 		onAttach?.(id);
+	};
+	const handleSetArchived = () => {
+		setMoreOpen(false);
+		onSetArchived?.(id, !archived);
 	};
 
 	const handleDelete = async () => {
@@ -363,7 +382,13 @@ export const EntryRow = memo(function EntryRow({
 										)}
 									</Button>
 									{copyOpen && (
-										<div className="absolute right-0 mt-2 min-w-44 rounded-lg border border-border/50 bg-card shadow-xl shadow-black/10 overflow-hidden z-50">
+										<div
+											ref={copyMenuRef}
+											className={cn(
+												"absolute right-0 min-w-44 rounded-lg border border-border/50 bg-card shadow-xl shadow-black/10 overflow-hidden z-50",
+												copyMenuSide,
+											)}
+										>
 											{copyItems.map((item) => (
 												<MenuItem
 													key={item.label}
@@ -393,7 +418,13 @@ export const EntryRow = memo(function EntryRow({
 									<MoreVertical className="w-3.5 h-3.5" />
 								</Button>
 								{moreOpen && (
-									<div className="absolute right-0 mt-2 min-w-44 rounded-lg border border-border/50 bg-card shadow-xl shadow-black/10 overflow-hidden z-50">
+									<div
+										ref={moreMenuRef}
+										className={cn(
+											"absolute right-0 min-w-44 rounded-lg border border-border/50 bg-card shadow-xl shadow-black/10 overflow-hidden z-50",
+											moreMenuSide,
+										)}
+									>
 										<InlineConfirm
 											layout="stacked"
 											className="p-3"
@@ -405,12 +436,14 @@ export const EntryRow = memo(function EntryRow({
 											onConfirm={handleDelete}
 											trigger={(arm) => (
 												<>
-													<MenuItem
-														icon={<Pencil className="w-3 h-3 text-muted-foreground" />}
-														onClick={handleEdit}
-													>
-														<Trans>Edit</Trans>
-													</MenuItem>
+													{onEdit && (
+														<MenuItem
+															icon={<Pencil className="w-3 h-3 text-muted-foreground" />}
+															onClick={handleEdit}
+														>
+															<Trans>Edit</Trans>
+														</MenuItem>
+													)}
 													{onShowReused && (
 														<MenuItem
 															icon={<ListFilter className="w-3 h-3 text-muted-foreground" />}
@@ -433,6 +466,20 @@ export const EntryRow = memo(function EntryRow({
 															onClick={handleAttach}
 														>
 															<Trans>Attach a file</Trans>
+														</MenuItem>
+													)}
+													{onSetArchived && (
+														<MenuItem
+															icon={
+																archived ? (
+																	<ArchiveRestore className="w-3 h-3 text-muted-foreground" />
+																) : (
+																	<Archive className="w-3 h-3 text-muted-foreground" />
+																)
+															}
+															onClick={handleSetArchived}
+														>
+															{archived ? <Trans>Restore</Trans> : <Trans>Archive</Trans>}
 														</MenuItem>
 													)}
 													<MenuItem

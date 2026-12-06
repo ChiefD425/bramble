@@ -9,14 +9,18 @@ Field detection (which page inputs are what) is its own doc:
 
 ## The index
 
-When the vault unlocks, the popup pushes a searchable **index** of logins and
-cards to the background service worker (`setIndex`), so autofill works while the
+When the vault unlocks, the popup pushes a searchable **index** of logins,
+cards and identities to the background service worker (`setIndex`), so autofill works while the
 popup is closed. The index is cleared on lock. It is decrypted plaintext and is
 held in background memory only, never persisted (see [storage.md](storage.md)).
 
 - **Logins** are matched to a page by hostname. Each login carries the list of
   hostnames it is registered against, derived from its URLs at index-build time
   with empty or unparseable URLs dropped. One login can cover many sites.
+- **Identities** are not tied to a hostname either. Every identity is offered on a form section
+  that asks about a person, and a pick returns only the details that section asks for. The index
+  holds what a form may ask for and never an identity's notes or custom fields. See
+  [identities.md](identities.md).
 - **Cards** are not tied to a hostname. Every stored card is offered on any
   detected payment form.
 - **Notes and SSH keys** never participate in autofill.
@@ -226,14 +230,52 @@ while the vault is locked.
 
 | mode | on focus, hover, or typing | what is drawn |
 | --- | --- | --- |
-| `icon` (default) | nothing opens | the Bramble icon inside the field, with a match-count badge |
+| `icon` (default) | nothing opens | the Bramble icon inside every field with something to offer, with a match-count badge |
 | `focus` | the list opens | nothing extra; the list opens as before |
 | `shortcut` | nothing | nothing; the browser command fills and the pick chip confirms it |
 
-The mark is a closed-shadow host pinned to the field (`content/affordance.ts`). One host carries
-the mark, the one-time hint and the pick chip, so there is one rAF tracker and one teardown. It has
-**no fill path of its own**: a click only calls the same `showFor` the focus path uses, and a
-password still needs a trusted click inside the picker or a browser command. No keypress carries a
+The marks are drawn as soon as the page's answer arrives, on every field a focus would draw one on:
+the login pair, any other password box (a sign-up's confirm box too), the card fields, a one-time-code
+field, and an email box that would take an alias. A code typed across single-character boxes takes
+one mark, on its first box, since a fill writes every box from there; a one-character password box
+is a PIN's and takes none. They stay whether or not the user is in a field;
+a field loses its mark only when it has nothing left to offer (a typed filter that matches no login,
+a value in an alias box). `refreshMarks` in `content.ts` computes the set on each answer, on a lock
+change, after a fill and on a mode change, and `affordance.sync` makes the page match it.
+
+Each mark is a closed-shadow host pinned to its field (`content/affordance.ts`), built the first
+time the field is on screen. The pick chip and the one-time hint ride the host of the field they
+belong to; the live region has a host of its own, so an announcement never depends on a field
+being on screen. Every host is one below the menu and the save prompt in stacking order, so an open
+menu covers the marks under it whichever host the page added last.
+
+One tracker follows all of them, reading every field's box before writing any host. A scroll, a
+resize, a wheel turn, a touch move or a drag has it follow every frame for a second; the last three
+are there because a scroll inside a shadow root never reaches `window`. A click, a keystroke, a
+focus or a DOM change is worth one look on the next frame, and a second of frames only if that look
+finds something moved.
+Otherwise it checks every 400ms, which still catches a form the page moves, shows or covers
+without an event. The hosts are in the document, so a window scroll carries them along and those
+frames write nothing; only an inner scroller or a fixed field needs them. A loop on every frame for
+as long as a login page is open would keep the page awake, and most of the time nothing moves.
+Some pages take out every node they did not add; a host taken out is built again twice, then the
+mark stays off that field, rather than fight the page on every frame.
+
+A mark hides while its field can't be seen. Besides the liveness checks the menu uses, one hit test
+inside the field, in its text and clear of the mark where there is room, has to land on the field:
+on something inside it, a label for it, something drawn within its box (a placeholder, a site's
+icon), or our own menu. It looks under our own marks (`elementsFromPoint`), since on a box barely
+wider than its mark, a code box, the only point inside is under the mark. A sticky header scrolled
+over the field or a modal's backdrop does not count, so no mark floats on top of them.
+
+Only the mark of the field the user is in is in the accessibility tree; the others are
+`aria-hidden`. Every mark is the same button with the same name, at the end of the page, with
+nothing to say which field it is for, so a screen-reader user meets the one mark they would have met
+when marks followed focus. Every marked field is a combobox (`aria-haspopup="listbox"`), and
+`aria-expanded` follows the field whose menu is open.
+
+A mark has **no fill path of its own**: a click only calls the same `showFor` the focus path uses,
+and a password still needs a trusted click inside the picker or a browser command. No keypress carries a
 Bramble behavior of its own: Enter is the form's submit unless the open menu's highlighted row
 takes it, and the mark is the quiet mode's only affordance. A locked vault is
 the
@@ -243,13 +285,24 @@ on the host and `auto` on the button keeps the rest of the field clickable.
 
 The mark's size follows the field (`markMetrics` in `content/mark.ts`): the icon is 58% of the
 field's height, between 16 and 28px, in a button 6px larger and at least 24px (WCAG 2.2's minimum
-target), and it sits as far from the field's inline end as from its top and bottom. A site can add its own clear or reveal-password control at
-that same spot once the field has a value. The mark hit-tests its centre and steps inward one
-button width at a time until the spot belongs to the field or to our own host, and the click zone
-follows the same inset. A control sitting under the mark would otherwise take the click, which is
-what made the second pick on a filled field do nothing. Chromium's own key icon, drawn when its
-password manager has a login for the field, is not in the page and cannot be hit-tested, so the
-two can overlap there.
+target), and it sits as far from the field's inline end as from its top and bottom.
+
+It starts past whatever the field itself draws at that end (`reservedAtEnd`): an icon in the field's
+own background (a non-repeating `url()` image positioned at the end), Edge's built-in password
+reveal button (unless the page hides it with `::-ms-reveal { display: none }`), and end padding
+well beyond the start padding with a site's icon drawn in it. None of these shows up in a hit test:
+the first two aren't elements, and an icon in the padding usually ignores the pointer. The padding
+counts only when `endPaddingInUse` finds a visible element of the site's sitting inside it, among
+what shares the field's nearest three containers; empty padding is ignored, since Apple's sign-in
+keeps 43px clear for an arrow it now draws below the field, and the mark sat 45px in from the edge. A site's own control laid over the field is found by
+hit-testing five points across the mark's button, its centre and near each edge: from there the
+mark steps inward one button width at a time until the spot belongs to the field or to our own
+host, and the click zone follows the same inset. A control sitting under the mark would otherwise
+take the click, which is what made the second pick on a filled field do nothing. Clearing the reserve must leave half the field,
+and at least 60px, for the text; otherwise the mark sits over the end, since mid-field it would take
+clicks meant for the text. Chromium's own key icon, drawn when its
+password manager has a login for the field, is not in the page and can't be detected, so the two
+can overlap there.
 
 The mark is the Bramble app icon drawn in the field's own ink at full strength, so it stays legible
 on a light or a dark field. A badge at its bottom-right carries the number of entries the field
@@ -266,7 +319,8 @@ The mark's click zone stays live on the field itself, not only on the host eleme
 that zone opens the field's list even when the host is not over it at that instant: the menu is
 collapsing over the field, or the pointer has just arrived. This is what makes the filled password
 field's mark work immediately after the username menu closes, instead of the click only focusing
-the field.
+the field. In icon mode the zone is only live on a field that has a mark: a code widget's later
+boxes have none, and a click at their end is the user fixing a digit.
 
 While a menu is open it can cover the next field's mark. A click on a row over that mark switches
 the menu to the field instead of picking the row. The row's own "Open in Bramble" button, drawn
@@ -280,7 +334,9 @@ hit test mirrors. The chip drops its 124px value reserve below 240px, so at 200%
 the value for its 2s confirmation instead of collapsing to a few pixels.
 
 The mark is not a tab stop: Tab keeps its native focus move. A keyboard user opens the same menu
-with `Alt+ArrowDown` on a candidate field. While the mark is up the field carries
+with `Alt+ArrowDown` on a candidate field, or on an email box that takes an alias. With no logins
+cached, the menu waits for the page's answer and opens on the field it was asked for, the way focus
+mode opens it. While the mark is up the field carries
 `aria-haspopup="listbox"` and `aria-expanded`, and the highlighted row is announced through a
 persistent visually hidden live region. `Ctrl`/`Cmd`+`Enter` on a highlighted row opens its details,
 so the row's secondary action is not pointer-only. The menu is drawn in an iframe (or a closed
@@ -291,8 +347,10 @@ A pick also ends the typed-filter session. The field now holds the chosen userna
 mark again lists every login for the site rather than filtering down to the entry just filled;
 typing in the field starts a new filter.
 
-The first time the mark appears on an install, a one-time hint says what it is ("Saved logins for
-this site", "Locked: click to unlock and fill"). The content script reports that it was shown;
+The first time the user is in a marked field or points at one on an install, a one-time hint says
+what the mark is ("Saved logins for this site", "Locked: click to unlock and fill"). It waits for
+that moment rather than the page load, so the user is looking at the field when it shows. The
+content script reports that it was shown;
 the background owns `pref.autofillIconHintSeen` and stops sending `hint` after that, so the hint
 cannot follow the user from site to site and a page that never draws it cannot suppress it
 elsewhere.
@@ -312,44 +370,45 @@ than kept: the completion's only action was that keypress, a page-side visibilit
 vouch for what the user sees while the key is taken, and the menu and the command already cover
 the fill without a second thing to explain.
 
-### The adaptive skin
+### The menu's look
 
-The menu used to be a 16px-radius white card on every site, which read as an extension floating
-over the page rather than part of the form. `content/skin.ts` reads the anchor field's computed
-style and returns a small `DropdownSkin`:
+The menu and the save card draw in the colours the popup draws with: Settings > Appearance's
+**Mode** (light, dark, or System, which follows the OS) and the open vault's **Colors** palette.
+The popup's root hands both to `shell.shareColors`, which keeps them in extension storage as
+`display.colors`, as `shareTextSize` keeps `display.textSize`. Everything that draws over pages
+reads the key itself and follows changes, including an OS scheme change under System:
+`content/theme-colors.ts` for the shadow menu and the save card, and twins in `autofill-ui.ts`
+(the iframe menu) and `corner-field.ts` (the card's Username box). `paintColors` sets the
+`.tp-dark` class and lays the palette's colours for that scheme over Bramble's: card and card text
+for the surface and ink, then muted text, border, primary and destructive. Only hex values reach a
+declaration, as palettes are hex only. With nothing stored, it is Bramble's colours under the OS
+scheme.
 
-- **radius**: clamped to 16px; a pill-shaped field is capped at 10 so the menu is not a lozenge.
-- **surface**: the field's effective background (walking ancestors through a transparent field),
-  **lifted** toward the popover: 72% white for a light field, 22% of an elevated grey for a dark
-  one. Borrowing the field's exact fill made the menu read as another form control - on a grey SaaS
-  field it looked flat - while the radius, border and font still make it belong to the form.
-- **ink**: the field's text colour, with a 4.5:1 contrast floor against the lifted surface.
-- **muted**: a softer ink for the username, badge and row actions, still at 4.5:1 against the
-  lifted surface. A fixed theme grey broke on a dark field under a light OS.
-- **border**: the field's border colour when it has a visible one; otherwise the renderer derives
-  a hairline from the ink.
-- **font**: the field's family only. Size, weight and colour stay ours, so a tiny or huge page font
-  cannot shrink or blow up the menu. The extension-origin iframe uses it; the COEP shadow renderer
-  keeps the default stack, because it lives in the page's document where the page's `@font-face`
-  rules would apply and could draw the menu in blank or swapped glyphs.
-- **dark / compact**: for shadow strength, `color-scheme` and row height.
+Bramble's colours are the theme's popover tokens, kept once in `content/html/theme-tokens.ts` and
+shared by the menu's and the card's stylesheets. The iframe menu and the Username box can't import
+it, so they carry the block verbatim, and `template-parity.test.ts` holds those copies, and the
+three `paintColors`, equal.
 
-The monogram is one treatment, tinted from the field's own ink, the way the vault list draws its
-avatars. A per-entry colour palette put nine fixed hues on a menu that otherwise borrows the site's
-palette; the initials already identify the row, so colour only competed with the name.
+The rest of the menu is fixed: 8px corners (4px on the rows inside), the system font, and a coloured avatar per entry with
+white initials. Its shadow is small and mostly under the card, since the iframe renderer clips
+anything past its own box. The avatar takes one of nine colours, picked from the entry's name by
+`hueFor`, so an entry keeps its colour from site to site. The colours are classes (`.tp-hue-0` to
+`.tp-hue-8`), not a `style` attribute: a page's CSP `style-src` can block an inline style in the
+shadow renderer. Both menu renderers carry the same stylesheet (`autofill-ui.ts` and
+`content/html/dropdown-styles.ts`), and `template-parity.test.ts` holds `hueFor` and the colour
+classes equal in both.
 
-Every colour is parsed and re-serialized and every length is clamped before it reaches a
-declaration, so a page can make its own menu ugly but cannot inject CSS through it. `skinKey` is
-part of the render cache key, so a theme switch that changes the field repaints. The skin itself is
-cached for a second per field: it costs several computed-style reads and a canvas colour parse, and
-a render happens on every keystroke that changes the filtered list.
+For a while (#252) the menu sampled the anchor field instead: its corner radius, background, text
+and border colours, and font, so it would look part of each form. It was taken out. A field's
+colours are often a state rather than its look, and on Wagepoint's sign-in the menu wore the
+field's validation red for its border and divider.
 
 Settings -> General -> **Dropdown rows** chooses the row layout independently of how the menu is
 opened. **Comfortable** (the default) gives the entry title the full row, wrapping to a second line
 when it needs one, with the username on the next line; a distinguishing suffix such as "Dad" or
 "Mom" is not the part that gets clipped. **Compact** puts the name and username on one line with a
-30px monogram and 54px rows for density. The comfortable row keeps the 40px avatar; a field shorter
-than 38px still falls back to compact rows so the menu fits. The keyboard legend is deliberately
+30px monogram and 54px rows for density. The comfortable row keeps the 40px avatar, on any field
+height: the density is the setting, never the field's. The keyboard legend is deliberately
 gone: the arrow/Enter path still works, and the shortcut is documented in Settings rather than as
 `↑↓ ⏎ esc` chrome in the menu. A fresh open gets a 160ms unfold; a filtered re-render does not, so
 typing in a field never replays the animation.
@@ -361,7 +420,9 @@ A successful login fill remembers the entry for its **registrable domain** in
 `carriedLoginId`, and the content script moves it to the head of the filtered list and marks the row
 "Used here" (a text badge in normal rows; a dot with the same title in the compact one, where the
 words would crowd out the name). The card carry is the same idea per tab (see "The card the tab already used"); the
-login carry is per site because a login is used again across visits and tabs.
+login carry is per site because a login is used again across visits and tabs. Identities have
+the same per-site carry, in `autofill.identityCarry`, returned as `carriedIdentityId`; the
+background puts that identity first in the list itself.
 
 Initials come from grapheme clusters and skip Jr/Sr suffixes; a nameless entry uses its
 username, or "Saved login" when both are empty.
@@ -569,10 +630,12 @@ nothing and clipped it out of the picture. A **hit test at the field's own centr
 answers it (`anchorIsReachable`), and catches an overlay dropped on top of the
 field for free. Three things make it safe:
 
-- `elementFromPoint` answers with the **deepest** element at the point, so a field
-  that is really there answers with itself or with an icon painted inside it.
-  Accepting an *ancestor* would accept every clipped-away field there is, because
-  `<body>` contains the field too.
+- It takes the topmost element at the point that is not one of our own marks
+  (`elementsFromPoint`), so a field that is really there answers with itself or with
+  an icon painted inside it. Accepting an *ancestor* would accept every clipped-away
+  field there is, because `<body>` contains the field too. Accepting a mark would
+  accept a field whose only visible part is its mark, such as one inside a closing
+  modal; looking under it also keeps the menu open on a box the mark nearly covers.
 - It runs on `field.getRootNode()`, not the document. For a field inside a shadow
   root the document's own hit test answers with the **host**, never the field, and
   would take the picker down on sight.
@@ -822,6 +885,13 @@ that showed it, and `e2e/extension/totp-segmented-fill.spec.ts` is what holds it
 Nothing is lost by skipping: a desktop browser has no stored one-time code to
 offer, so there was no native dropdown to get out of the way of.
 
+Identity tokens (`given-name`, `address-line1`, `postal-code`, `tel` and the rest of the slot
+table in [identities.md](identities.md)) are skipped the same way, because a section's slots are
+read from them. `email` is not: a login's username box often carries it, and an identity email box
+keeps its slot from its type. On those fields the browser's own address dropdown would open beside
+Bramble's, which is why the Default password manager switch also turns the browser's address
+autofill off once identities are in use ([default-password-manager.md](default-password-manager.md)).
+
 The general rule the incident leaves behind: **do not write over an attribute
 detection reads**. The same hazard sits under `autocomplete="username"` on an
 identifier-first page, where the token can be the only signal; that one still
@@ -891,6 +961,17 @@ the characters drawn, which the page sees in `document.fonts`. `ui-monospace`
 is no exception in Chromium, which has no such keyword. `page-fonts.test.ts`
 holds the stylesheets to this, and the two e2e files check it in the browsers.
 
+Each of these closed shadow roots (the mark, its live region, the corner cards, the fallback list)
+takes its stylesheet as a constructed, adopted sheet (`styleShadow` in `content/shadow-style.ts`),
+with one `<style>` element only where an engine can't construct one. A page's CSP `style-src`
+without `'unsafe-inline'` governs a `<style>` element but not an adopted sheet. On a user's
+Wagepoint sign-in (whose CSP is that) Firefox blocked our `<style>` elements ("blocked an inline
+style (style-src-elem)", from content-script.js), so the mark drew its icon at full size and the
+save card came out as bare HTML. It did in a `web-ext run` of a local build too. Chromium doesn't
+apply the page's CSP to them, and the Firefox that `e2e/firefox/driver.mjs` starts didn't either,
+for no reason found, so neither reproduces it. `e2e/extension/page-csp-styles.spec.ts` checks the
+mark and the save card under that CSP in Chromium.
+
 The iframe holds **no secrets**. It receives only summaries (name + masked
 secondary) over `postMessage` and reports the user's pick back; the fill still
 happens in the content script against the real page inputs, and the background
@@ -957,6 +1038,9 @@ Which fields may relay:
 - **Cards relay from every frame.** Cards are offered on every site, so the top page learns
   nothing from a hosted card picker beyond how many cards there are and whether the vault is
   locked.
+- **Identities relay from every frame too**, for the same reason: they are offered on every
+  site, so a hosted identity menu tells the top page nothing a form of its own wouldn't. A payment
+  provider's address form sits in a frame sized to its fields, as its card field does.
 - **Logins relay only from a same-site frame.** The top page can read a picker it hosts off its
   own DOM (it appears, it has a height), which for a sign-in frame from another site would say
   whether the user has logins saved for that site. Same-site is decided by the background from
@@ -1207,14 +1291,18 @@ empty, so the update **keeps the entry's existing username** rather than blankin
 it. The row is offered only on an empty field, and never on the current-password
 field itself.
 
-### The rest of an account-creation form offers nothing
+### An account-creation form offers identities, and no logins
 
-A signup form is where the user is **inventing** a credential, so the fields around
-that password box have nothing to fill. Existing matches on the email field are
-clutter, and while the vault is locked the row is worse than clutter: it offers a
-window and a master password to fill a form that fills nothing. Both are now
-suppressed (`isCreationField`), leaving the generated-password row as the only thing
-the picker says on a signup form.
+A signup form is where the user is **inventing** a credential, so its logins are
+clutter. Existing matches on the email field are suppressed, and while the vault is
+locked so is the row, which would offer a window and a master password to fill a
+form that has nothing to fill from a login (`isCreationField`). The generated-password
+row is what the picker says on the password boxes.
+
+The form's identity fields are another matter: for someone with identities, its name,
+phone and birthday boxes offer them, and its email box offers them with the alias row
+after them. Picking one fills the details the form asks for and never touches a
+password box. See [identities.md](identities.md), "Which detector wins a field".
 
 `isAccountCreationForm` answers this for the password field; its neighbours cannot
 ask it, since there is nothing in an email box that says "signup".

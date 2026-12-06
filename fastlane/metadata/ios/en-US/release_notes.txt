@@ -1,10 +1,12 @@
 What's new in this release:
 
-- Text size in Settings → General makes Bramble's text larger or smaller, and Bramble now follows your device's text size, contrast and reduced motion settings.
-- Switch vaults from the menu at the top, give each vault a color, and move or copy entries to another vault.
-- Notes can be formatted, with a toolbar and a preview.
-- Bramble now removes hidden details, like where a photo was taken, from photos and documents you attach. Turn it off with Scrub metadata in Settings → Security.
-- If you lose a device, Rotate secret in Settings → Security changes your vault's key, so the lost device can't open anything you save after that.
-- Security updates to the libraries the app is built on.
+- Archive an entry from its ⋮ menu in the list, with Undo. Restore it the same way from your archived items.
+- Show a password in large type, to read it from one screen while you type it on another.
+- Copying or sharing a pairing code no longer locks Bramble and cancels the invite, and a device that joins again replaces its old entry instead of showing twice.
+- Devices that can't reach each other directly now sync through the relay instead of retrying forever.
+- Imports from 1Password 7 and earlier no longer stop at a date they can't read.
+- Custom-domain email aliases can be named after the site, and SimpleLogin keeps your alias style once you choose a domain.
+- When filling a password, logins for the page's own subdomain are listed first.
+- Various UI improvements.
 
 No account needed, and anything that leaves your device is end-to-end encrypted.

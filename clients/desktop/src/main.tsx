@@ -12,16 +12,19 @@ import { desktopCrypto } from "./adapters/crypto";
 import { desktopFiles, startOpenedCopySweeps } from "./adapters/files";
 import { desktopHttp } from "./adapters/http";
 import { desktopPairing } from "./adapters/pairing";
+import { installSecurityKeys } from "./adapters/security-key";
 import { desktopShell, registerOpenSetup, resolveAppVersion } from "./adapters/shell";
 import { desktopSshAgent } from "./adapters/ssh-agent";
 import { desktopStorage } from "./adapters/storage";
 import { onVaultStateChange } from "./adapters/vault-session";
 import { startAutoLock } from "./auto-lock";
 import { startBackupSchedule } from "./backup";
+import { forgetEmptyVaults } from "./empty-vaults";
 import { forwardConsoleToLog } from "./log-forward";
 import { installNativeWebRtc } from "./native-webrtc";
 import { initMailbox } from "./sync/mailbox";
 import { initRosterSync } from "./sync/roster";
+import { endInviteOnLock } from "./sync/transport";
 import { onTotpHandoff } from "./totp-handoff";
 import { listenForMenuUpdateCheck, promptForUpdateOnLaunch } from "./updates-prompt";
 import { installWindowShortcuts, syncTrayTheme } from "./window-chrome";
@@ -60,6 +63,7 @@ function Root() {
 
 	// Ongoing sync follows the lock state from here on: it starts on unlock and stops on lock.
 	useEffect(() => initRosterSync(), []);
+	useEffect(() => endInviteOnLock(), []);
 	// And the mailbox, for the same vault (docs/mailbox-service.md).
 	useEffect(() => initMailbox(), []);
 
@@ -110,11 +114,21 @@ void (async () => {
 	await resolveAppVersion();
 	// Before anything can start sync: the transport checks for WebRTC once. Linux only in effect.
 	await installNativeWebRtc().catch((e) => console.error("[sync] native WebRTC unavailable:", e));
+	// Security keys reach the key through Rust; installed before the first render, which reads it.
+	// Where Bramble asks for the key's PIN itself (macOS, Linux), the screens get a PIN field.
+	const securityKeyPin = await installSecurityKeys().catch((e) => {
+		console.error("[unlock] security keys unavailable:", e);
+		return undefined;
+	});
 	// Ctrl-W / Ctrl-Q, and a tray icon that stays visible against the panel. Both are no-ops on
 	// macOS, where the menu and the template icon already do the job. See ./window-chrome.
 	installWindowShortcuts();
+	// Before the vault list is first read. See ./empty-vaults.
+	await forgetEmptyVaults(desktopStorage).catch((e) =>
+		console.error("[vault] empty vault records not checked:", e),
+	);
 	createRoot(root).render(
-		<PlatformProvider platform={platform}>
+		<PlatformProvider platform={{ ...platform, securityKeyPin }}>
 			<Root />
 		</PlatformProvider>,
 	);

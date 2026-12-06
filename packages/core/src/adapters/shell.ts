@@ -1,3 +1,4 @@
+import type { SharedColors } from "../app/palettes";
 import type { PasskeyCredential } from "../hooks/useVault";
 import type { EntriesPayload, RosterEntry, RosterPayload, WireRecoverySlot } from "../sync";
 import type { AdmissionRecord } from "../sync/admission";
@@ -143,6 +144,14 @@ export interface ShellAdapter {
 	 * whose session isn't foreground-gated (no-op).
 	 */
 	notifyFilePickerOpening?(): void;
+	/**
+	 * Keep the vault unlocked through one trip out of the app that starts before `until` (epoch
+	 * ms): the user is carrying something from this screen to another app, such as a pairing code.
+	 * 0 ends it early. Mobile only, where leaving the app is what "Immediately" auto-lock locks on.
+	 */
+	keepUnlockedWhileAway?(until: number): void;
+	/** Hand text to the system share sheet. Absent where there is none, which hides Share. */
+	shareText?(text: string): Promise<void>;
 	/** Native calls still unanswered, oldest first ("Plugin.method 42s"), so a stalled save can
 	 * say what it waits on. Absent where native calls can't stall the app (extension, desktop). */
 	pendingNativeCalls?(): string[];
@@ -164,6 +173,11 @@ export interface ShellAdapter {
 	 * where they follow the OS or the browser themselves.
 	 */
 	shareTextSize?(step: number | null): void;
+	/**
+	 * Hand the colours the app draws with (Theme and the vault's palette) to the extension's
+	 * autofill menu, which draws in them. Called by the app's root whenever they change.
+	 */
+	shareColors?(colors: SharedColors): void;
 	/**
 	 * Subscribe to foreground-active transitions, reporting the current state immediately.
 	 * "Active" is the OS's own notion (iOS didBecomeActive, Android onResume), which is later

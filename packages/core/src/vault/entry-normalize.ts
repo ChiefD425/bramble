@@ -65,8 +65,7 @@ const passwordChangeSchema = z.object({
 	changedAt: z.number(),
 });
 
-/** Runtime validation schema for a decrypted entry, by `type`. */
-export const entryDataSchema: z.ZodType<EntryData> = z.discriminatedUnion("type", [
+const entryUnion = z.discriminatedUnion("type", [
 	z.object({
 		...baseEntryFields,
 		type: z.literal("login"),
@@ -102,8 +101,42 @@ export const entryDataSchema: z.ZodType<EntryData> = z.discriminatedUnion("type"
 		hosts: z.array(z.string()).optional(),
 		agentDisabled: z.literal(true).optional(),
 	}),
+	z.object({
+		...baseEntryFields,
+		type: z.literal("identity"),
+		// Loose, so a subfield a later build adds survives this build's parse.
+		person: z
+			.looseObject({
+				title: z.string().optional(),
+				first: z.string().optional(),
+				middle: z.string().optional(),
+				last: z.string().optional(),
+			})
+			.optional(),
+		email: z.string().optional(),
+		phone: z.string().optional(),
+		company: z.string().optional(),
+		address: z
+			.looseObject({
+				street: z.string().optional(),
+				city: z.string().optional(),
+				region: z.string().optional(),
+				postalCode: z.string().optional(),
+				country: z.string().optional(),
+			})
+			.optional(),
+		birthday: z.string().optional(),
+	}),
 	z.object({ ...baseEntryFields, type: z.literal("unlock-key"), passkey: passkeyCredentialSchema }),
 ]);
+
+/** Runtime validation schema for a decrypted entry, by `type`. */
+export const entryDataSchema: z.ZodType<EntryData> = entryUnion;
+
+/** The types this build has a schema for. Anything else was written by a newer build. */
+export const KNOWN_ENTRY_TYPES: ReadonlySet<string> = new Set(
+	entryUnion.options.map((option) => option.shape.type.value),
+);
 
 /**
  * Migrate a decrypted entry to the current shape: typeless entries become
@@ -129,8 +162,10 @@ export function normalizeEntryData(raw: Record<string, unknown>): EntryData {
 				: p,
 		);
 	}
-	// Tripwire for our own write/migration bugs (bytes are AES-GCM-authenticated).
-	if (!entryDataSchema.safeParse(candidate).success) {
+	// Tripwire for our own write/migration bugs (bytes are AES-GCM-authenticated). A type a newer
+	// build made isn't one: it is kept whole, unvalidated.
+	const known = typeof candidate.type === "string" && KNOWN_ENTRY_TYPES.has(candidate.type);
+	if (known && !entryDataSchema.safeParse(candidate).success) {
 		// WARNING: log shape only, never values: candidate holds decrypted secrets.
 		const type = typeof candidate?.type === "string" ? candidate.type : "<missing>";
 		const keys = Object.keys(candidate ?? {})

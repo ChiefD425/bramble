@@ -19,6 +19,7 @@ const BILLING_CODES = [
 	"payment_provider",
 	"nothing_to_refund",
 	"method_unavailable",
+	"renewal_off",
 ] as const;
 /** A card through Stripe, or Bitcoin or Monero through BTCPay. */
 export type PaymentMethod = "card" | "bitcoin" | "monero";
@@ -39,6 +40,15 @@ export class AccountError extends Error {
 		this.code = code;
 	}
 }
+
+/** Where auto-renew stands, as billing says: `pending` is waiting for the card to be saved. */
+export type RenewalState = "off" | "pending" | "on" | "retrying" | "needs_card";
+export interface RenewalStatus {
+	state: RenewalState;
+	/** What each renewal buys; absent when it's off. */
+	months?: number;
+}
+const RENEWAL_STATES: readonly RenewalState[] = ["off", "pending", "on", "retrying", "needs_card"];
 
 export interface Purchase {
 	id: string;
@@ -91,16 +101,25 @@ export function accountApi(opts: { billing: string; mailbox: string; fetch?: typ
 		challenge: async () => (await call(`${opts.billing}/v1/challenge`)) as Challenge,
 		openAccount: async (altcha: string) =>
 			field(await post("/v1/accounts", { altcha }), "number", isString),
-		/** `where` is a crypto buyer's own answer, for tax; a card's comes from Stripe's checkout. */
+		/** `where` is a crypto buyer's own answer, for tax; a card's comes from Stripe's checkout.
+		 * `renew` saves the card with the purchase, for auto-renew; absent where it isn't offered. */
 		checkout: async (
 			number: string,
 			months: number,
 			altcha: string,
 			method: PaymentMethod = "card",
 			where?: Where,
+			renew?: boolean,
 		) =>
 			field(
-				await post("/v1/checkout", { number, months, altcha, method, ...where }),
+				await post("/v1/checkout", {
+					number,
+					months,
+					altcha,
+					method,
+					...where,
+					...(renew === undefined ? {} : { renew }),
+				}),
 				"url",
 				isString,
 			),
@@ -114,6 +133,21 @@ export function accountApi(opts: { billing: string; mailbox: string; fetch?: typ
 				amount: field(body, "amount", isNumber),
 				currency: field(body, "currency", isString),
 			};
+		},
+		renewal: async (number: string): Promise<RenewalStatus> => {
+			const body = (await post("/v1/renewal", { number })) as Record<string, unknown> | null;
+			const state = RENEWAL_STATES.find((s) => s === body?.state);
+			if (!state) throw new AccountError("unexpected");
+			return typeof body?.months === "number" ? { state, months: body.months } : { state };
+		},
+		/** A setup Checkout that saves a card: switching auto-renew on, or another card. */
+		startRenewal: async (number: string, months: number) =>
+			field(await post("/v1/renewal/start", { number, months }), "url", isString),
+		renewalMonths: async (number: string, months: number): Promise<void> => {
+			await post("/v1/renewal/months", { number, months });
+		},
+		stopRenewal: async (number: string): Promise<void> => {
+			await post("/v1/renewal/stop", { number });
 		},
 		deleteAccount: async (number: string): Promise<void> => {
 			await post("/v1/accounts/delete", { number });

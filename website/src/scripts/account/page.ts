@@ -13,11 +13,13 @@ import {
 	accountApi,
 	type PaymentMethod,
 	type Purchase,
+	type RenewalStatus,
 	solveAltcha,
 	type Where,
 } from "./api";
 import { countries, PROVINCES } from "./countries";
 import { BILLING_URL, MAILBOX_URL } from "./endpoints";
+import { MAX_MONTHS, MIN_MONTHS, PRICE_PER_MONTH, totalFor } from "./pricing";
 import { forget, PAID_THROUGH_KEY, remember, rememberedNumber, takeNumberFromUrl } from "./session";
 
 const MESSAGES: Record<AccountErrorCode, string> = {
@@ -28,6 +30,7 @@ const MESSAGES: Record<AccountErrorCode, string> = {
 	method_unavailable:
 		"Paying with Bitcoin or Monero isn't available right now. You can pay by card.",
 	nothing_to_refund: "That purchase can't be refunded.",
+	renewal_off: "Auto-renew is off.",
 	network: "Can't reach Bramble right now.",
 	bad_request: "Something went wrong. Try again.",
 	unexpected: "Something went wrong. Try again.",
@@ -35,10 +38,6 @@ const MESSAGES: Record<AccountErrorCode, string> = {
 
 export const messageFor = (err: unknown): string =>
 	MESSAGES[err instanceof AccountError ? err.code : "unexpected"];
-
-const MIN_MONTHS = 6;
-const MAX_MONTHS = 36;
-const PRICE_PER_MONTH = 2;
 
 /** The whole number of months a field names, or null when it can't be bought. Billing checks too. */
 export function chosenMonths(value: string): number | null {
@@ -64,6 +63,29 @@ export function paidLine(status: AccountStatusResponse, now = Date.now()): strin
 	if (status.paidThrough === 0) return "No paid time yet";
 	if (status.paidThrough <= now) return `Paid time ended ${dateOf(status.paidThrough)}`;
 	return `Paid through ${dateOf(status.paidThrough)}`;
+}
+
+const DAY_MS = 86_400_000;
+/** How long before the paid time ends a renewal is charged (billing's RENEW_LEAD_MS). */
+const RENEW_LEAD_MS = 7 * DAY_MS;
+
+/** Where auto-renew stands, in a sentence: when it renews and for how much, or what it needs. */
+export function renewalLine(renewal: RenewalStatus, paidThrough: number, now = Date.now()): string {
+	switch (renewal.state) {
+		case "off":
+			return "Auto-renew is off.";
+		case "pending":
+			return "Waiting for your card. Finish saving it at Stripe, or turn auto-renew off.";
+		case "retrying":
+			return "Your card couldn't be charged. Bramble tries again before your paid time ends.";
+		case "needs_card":
+			return "Your card needs attention: your bank wants to confirm it, or it no longer works. Save a card to renew.";
+		case "on": {
+			const months = renewal.months ?? 0;
+			const on = dateOf(Math.max(paidThrough - RENEW_LEAD_MS, now));
+			return `On. Renews on ${on} for ${months} months, $${months * PRICE_PER_MONTH} plus tax.`;
+		}
+	}
 }
 
 export const usedLine = (status: AccountStatusResponse): string =>
@@ -109,6 +131,17 @@ export function start(
 	let number: string | null = null;
 	let shown = false;
 	let paidThrough = 0;
+	let renewal: RenewalStatus = { state: "off" };
+	/** Switched off just now: the line says the card went too. */
+	let renewalStopped = false;
+	const renewalMonths = part<HTMLSelectElement>("renewal-months");
+	const renewalSwitch = part<HTMLButtonElement>("renewal-switch");
+	// Choosing a card offers auto-renew first, while it's off; Continue goes to Stripe.
+	const cardStep = part("card-step");
+	const cardRenew = part<HTMLButtonElement>("card-renew");
+	const cardContinue = part<HTMLButtonElement>("card-continue");
+	const renewalSave = part<HTMLButtonElement>("renewal-save");
+	const renewalReplace = part<HTMLButtonElement>("renewal-replace");
 	/** Set before anything awaits, so a second click while one runs does nothing. */
 	let busy = false;
 
@@ -117,6 +150,7 @@ export function start(
 		try {
 			const status = await api.status(number);
 			paidThrough = status.paidThrough;
+			paintRenewal();
 			part("paid").textContent = paidLine(status);
 			part("used").textContent = usedLine(status);
 			showError(null);
@@ -126,6 +160,89 @@ export function start(
 			showError(messageFor(err));
 		}
 	}
+
+	/** Behind the `autorenew` website flag until billing serves it: hidden, it asks billing nothing. */
+	const renewalOffered = () => getComputedStyle(part("renewal")).display !== "none";
+
+	async function loadRenewal() {
+		if (!number || !renewalOffered()) return;
+		try {
+			renewal = await api.renewal(number);
+			paintRenewal();
+		} catch (err) {
+			showError(messageFor(err));
+		}
+	}
+
+	function paintRenewal() {
+		const { state } = renewal;
+		if (renewal.months) renewalMonths.value = String(renewal.months);
+		part("renewal-body").hidden = state === "off" && !renewalStopped;
+		part("renewal-state").textContent =
+			renewalLine(renewal, paidThrough) +
+			(renewalStopped && state === "off" ? " Your card was deleted at Stripe." : "");
+		renewalSwitch.setAttribute("aria-checked", state === "off" ? "false" : "true");
+		part("renewal-months-row").hidden = state === "off";
+		// Saving a card is what's left to do while it waits for one; otherwise it's a choice.
+		renewalSave.hidden = state !== "pending" && state !== "needs_card";
+		renewalReplace.hidden = state !== "on" && state !== "retrying";
+	}
+
+	/** Save a card through Stripe's setup Checkout: auto-renew's first, or another one. */
+	async function saveCard(button: HTMLButtonElement) {
+		if (busy || !number) return;
+		busy = true;
+		working(button, true);
+		showError(null);
+		try {
+			const url = await api.startRenewal(number, Number(renewalMonths.value));
+			if (!url.startsWith("https://")) throw new AccountError("unexpected");
+			location.assign(url);
+		} catch (err) {
+			showError(messageFor(err));
+			busy = false;
+			working(button, false);
+			// The switch goes back to what billing says.
+			paintRenewal();
+		}
+	}
+	renewalSave.addEventListener("click", () => void saveCard(renewalSave));
+	renewalReplace.addEventListener("click", () => void saveCard(renewalReplace));
+	/** Flipped on, it leaves for Stripe to save a card; flipped off, the card is deleted. */
+	renewalSwitch.addEventListener("click", async () => {
+		if (busy || !number) return;
+		if (renewal.state === "off") {
+			renewalSwitch.setAttribute("aria-checked", "true");
+			return void saveCard(renewalSwitch);
+		}
+		busy = true;
+		working(renewalSwitch, true);
+		renewalSwitch.setAttribute("aria-checked", "false");
+		showError(null);
+		try {
+			await api.stopRenewal(number);
+			renewal = { state: "off" };
+			renewalStopped = true;
+		} catch (err) {
+			showError(messageFor(err));
+		} finally {
+			busy = false;
+			working(renewalSwitch, false);
+			paintRenewal();
+		}
+	});
+	renewalMonths.addEventListener("change", async () => {
+		const months = Number(renewalMonths.value);
+		if (!number || renewal.state === "off") return;
+		showError(null);
+		try {
+			await api.renewalMonths(number, months);
+			renewal = { ...renewal, months };
+			paintRenewal();
+		} catch (err) {
+			showError(messageFor(err));
+		}
+	});
 
 	async function loadPurchases() {
 		if (!number) return;
@@ -200,8 +317,12 @@ export function start(
 		part("refund-message").hidden = true;
 		part("notice").hidden = true;
 		askingToDelete(false);
+		renewal = { state: "off" };
+		renewalStopped = false;
+		paintRenewal();
 		void refresh();
 		void loadPurchases();
+		void loadRenewal();
 	}
 
 	function showStart() {
@@ -269,11 +390,12 @@ export function start(
 	function paintMonths() {
 		const chosen = chosenMonths(months.value);
 		for (const button of payButtons) button.disabled = busy || chosen === null;
+		cardContinue.disabled = busy || chosen === null;
 		paintWhere();
 		part("months-error").hidden = chosen !== null;
 		const total = part("total");
 		total.hidden = chosen === null;
-		if (chosen !== null) total.textContent = `${chosen} months, $${chosen * PRICE_PER_MONTH}`;
+		if (chosen !== null) total.textContent = totalFor(chosen);
 	}
 	months.addEventListener("input", paintMonths);
 	for (const shortcut of document.querySelectorAll<HTMLButtonElement>("[data-months]")) {
@@ -309,7 +431,12 @@ export function start(
 
 	/** Checkout by card or crypto: the processor's page, with the paid time remembered for the paid
 	 * page to tell when the new time lands. */
-	async function checkout(method: PaymentMethod, button: HTMLButtonElement, at?: Where) {
+	async function checkout(
+		method: PaymentMethod,
+		button: HTMLButtonElement,
+		at?: Where,
+		renew?: boolean,
+	) {
 		const chosen = chosenMonths(months.value);
 		if (busy || !number || chosen === null) return;
 		busy = true;
@@ -323,6 +450,7 @@ export function start(
 				await solveAltcha(await api.challenge()),
 				method,
 				at,
+				renew,
 			);
 			if (!url.startsWith("https://")) throw new AccountError("unexpected");
 			sessionStorage.setItem(PAID_THROUGH_KEY, String(paidThrough));
@@ -337,7 +465,17 @@ export function start(
 	for (const button of payButtons) {
 		const method = button.dataset.pay as PaymentMethod;
 		button.addEventListener("click", () => {
-			if (method === "card") return void checkout(method, button);
+			if (method === "card") {
+				// Auto-renew is offered here only where it's on offer and not on already.
+				if (!renewalOffered() || renewal.state !== "off") return void checkout(method, button);
+				coin = null;
+				where.hidden = true;
+				cardRenew.setAttribute("aria-checked", "false");
+				cardStep.hidden = false;
+				cardRenew.focus();
+				return;
+			}
+			cardStep.hidden = true;
 			coin = method;
 			whereContinue.textContent = `Continue to ${button.textContent?.trim()}`;
 			where.hidden = false;
@@ -345,6 +483,18 @@ export function start(
 			countrySelect.focus();
 		});
 	}
+
+	cardRenew.addEventListener("click", () => {
+		const on = cardRenew.getAttribute("aria-checked") === "true";
+		cardRenew.setAttribute("aria-checked", on ? "false" : "true");
+	});
+	cardContinue.addEventListener("click", () => {
+		const renew = cardRenew.getAttribute("aria-checked") === "true";
+		void checkout("card", cardContinue, undefined, renew);
+	});
+	part("card-cancel").addEventListener("click", () => {
+		cardStep.hidden = true;
+	});
 
 	part("show").addEventListener("click", () => {
 		shown = !shown;
@@ -390,12 +540,26 @@ export function start(
 		busy = false;
 		for (const button of payButtons) working(button, false);
 		working(whereContinue, false);
+		working(cardContinue, false);
 		paintMonths();
 		working(create, false);
+		working(renewalSwitch, false);
+		working(renewalSave, false);
+		working(renewalReplace, false);
 		checking.hidden = true;
 		void refresh();
 		void loadPurchases();
+		void loadRenewal();
 	});
+
+	// Back from saving auto-renew's card at Stripe: say so once, and take it out of the address.
+	const params = new URLSearchParams(location.search);
+	if (params.get("renewal") === "saved") {
+		part("renewal-saved").hidden = false;
+		params.delete("renewal");
+		const rest = params.toString();
+		history.replaceState(null, "", `${location.pathname}${rest ? `?${rest}` : ""}${location.hash}`);
+	}
 
 	const arrived = takeNumberFromUrl();
 	const known = rememberedNumber();

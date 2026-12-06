@@ -547,3 +547,119 @@ describe("parseProtonPass websites", () => {
 		expect(res.warnings).toEqual([]);
 	});
 });
+
+// docs/identities.md, "Importing and exporting". Keys as Proton Pass's export writes them.
+describe("parseProtonPass identities", () => {
+	const identityItem = {
+		state: 1,
+		data: {
+			type: "identity",
+			metadata: { name: "Personal", note: "home" },
+			content: {
+				fullName: "Ada Lovelace",
+				firstName: "",
+				lastName: "",
+				email: "ada@example.com",
+				phoneNumber: "+44 20 7946 0000",
+				secondPhoneNumber: "+44 7700 900123",
+				birthdate: "1815-12-10",
+				organization: "Analytical Engines",
+				streetAddress: "12 St James's Square",
+				city: "London",
+				stateOrProvince: "",
+				county: "Greater London",
+				zipOrPostalCode: "SW1Y 4JH",
+				countryOrRegion: "United Kingdom",
+				passportNumber: "P123",
+				jobTitle: "Countess",
+				extraPersonalDetails: [{ fieldName: "Nickname", type: "text", data: { content: "Ada" } }],
+				extraSections: [
+					{
+						sectionName: "Membership",
+						sectionFields: [{ fieldName: "Number", type: "hidden", data: { content: "M-1" } }],
+					},
+				],
+			},
+		},
+	};
+
+	it("makes an identity, with extras and identity documents as custom fields", async () => {
+		const res = await parseProtonPass(ppx({ vaults: { v1: { items: [identityItem] } } }), {
+			...testParserContext,
+			identities: true,
+		});
+		expect(res.imported[0]).toEqual({
+			type: "identity",
+			name: "Personal",
+			notes: "home",
+			person: { first: "Ada", last: "Lovelace" },
+			email: "ada@example.com",
+			phone: "+44 20 7946 0000",
+			company: "Analytical Engines",
+			address: {
+				street: "12 St James's Square",
+				city: "London",
+				region: "Greater London",
+				postalCode: "SW1Y 4JH",
+				country: "GB",
+			},
+			birthday: "1815-12-10",
+			customFields: [
+				{ key: "Second phone number", value: "+44 7700 900123" },
+				{ key: "Passport number", value: "P123", hidden: true },
+				{ key: "Job title", value: "Countess" },
+				{ key: "Nickname", value: "Ada" },
+				{ key: "Number", value: "M-1", hidden: true },
+			],
+		});
+	});
+
+	it("names every other detail as Proton does, and keeps a full name its parts don't say", async () => {
+		const item = {
+			state: 1,
+			data: {
+				type: "identity",
+				metadata: { name: "Work", note: "" },
+				content: {
+					fullName: "Ada King, Countess of Lovelace",
+					firstName: "Ada",
+					lastName: "Lovelace",
+					gender: "Female",
+					xHandle: "@ada",
+					workEmail: "ada@engines.example",
+					email: "ada@example.com",
+					socialSecurityNumber: "123-45-6789",
+					floor: "",
+					countryOrRegion: "Royaume-Uni",
+				},
+			},
+		};
+		const res = await parseProtonPass(ppx({ vaults: { v1: { items: [item] } } }), {
+			...testParserContext,
+			identities: true,
+		});
+		const entry = res.imported[0] as { customFields?: unknown; address?: unknown };
+		expect(entry.address).toEqual({ country: "GB" });
+		expect(entry.customFields).toEqual([
+			{ key: "Full name", value: "Ada King, Countess of Lovelace" },
+			{ key: "Gender", value: "Female" },
+			{ key: "X handle", value: "@ada" },
+			{ key: "Work email", value: "ada@engines.example" },
+			{ key: "Social security number", value: "123-45-6789", hidden: true },
+		]);
+	});
+
+	it("still makes a note while identities are off, keeping the extra details", async () => {
+		const res = await parseProtonPass(
+			ppx({ vaults: { v1: { items: [identityItem] } } }),
+			testParserContext,
+		);
+		expect(res.imported[0]?.type).toBe("note");
+		expect(res.imported[0]?.customFields).toEqual(
+			expect.arrayContaining([
+				{ key: "Nickname", value: "Ada" },
+				{ key: "Number", value: "M-1", hidden: true },
+			]),
+		);
+	});
+});

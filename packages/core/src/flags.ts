@@ -18,6 +18,8 @@ export interface Flags {
 	/** Offer Rotate secret (Settings > Security) and Pair again (Settings > Sync). See
 	 * docs/vault-key-rotation.md. */
 	rotateVaultSecret: boolean;
+	/** Offer Identity entries: create, and import from other formats. See docs/identities.md. */
+	identityEntries: boolean;
 }
 
 export const flags: Flags = flagsJson;
@@ -77,16 +79,18 @@ export const CAPABILITIES = {
 	// see @core/adapters/http. The one-click OAuth tile stays hidden off the extension until the
 	// shell adapter grows `connectBackupOAuth`.
 	cloudBackup: { extension: true, mobile: true, desktop: true },
-	// EXTERNAL security keys (YubiKey). Firefox supports `prf` for platform authenticators only,
-	// not for external keys, so this stays off there even though webauthnUnlock is on. Mobile has
-	// no `prf`; desktop webviews have no usable WebAuthn at all and wait on a native CTAP path.
-	securityKeys: { chromium: true, firefox: false, android: false, ios: false, desktop: false },
-	// Unlocking via a webauthn slot at all, by either a platform authenticator (Touch ID /
-	// Windows Hello) or an external key. Measured working on both browsers, on macOS and Windows;
-	// Firefox needs an explicit rpID to get there, see `webauthnRpId` below and
-	// docs/security-keys.md. Superset of securityKeys: it gates the Tap to unlock section, while
-	// securityKeys decides whether that section offers to add an external key.
-	webauthnUnlock: { chromium: true, firefox: true, android: false, ios: false, desktop: false },
+	// EXTERNAL security keys (YubiKey) as an unlock slot. Firefox registers them under the shared
+	// rpID (its own origin is refused), and has PRF for keys from 135 (152 and macOS 26.4 on a Mac).
+	// The desktop app talks to the key natively (src-tauri/src/security_key). Mobile webviews have
+	// no `prf`. See docs/security-keys-desktop-firefox.md.
+	securityKeys: { chromium: true, firefox: true, android: false, ios: false, desktop: true },
+	// Touch ID / Windows Hello as an unlock slot. Browsers only: the desktop app keeps its own
+	// OS-gated unlock (docs/desktop-biometric-unlock.md). Tap to unlock shows wherever this or
+	// securityKeys is on (useWebauthnUnlock); Firefox needs an explicit rpID, see docs/security-keys.md.
+	platformKeys: { chromium: true, firefox: true, android: false, ios: false, desktop: false },
+	// Turning the master password off, leaving keys as the only way in. Off on desktop because its
+	// AutoFill extension unlocks with the password slot; see docs/security-keys-desktop-firefox.md.
+	keyOnlyUnlock: { chromium: true, firefox: true, android: false, ios: false, desktop: false },
 	// Corner-prompt / Android autofill save; no iOS save surface. Desktop has no page of
 	// its own to capture from; the extension keeps doing this even once the two are paired.
 	saveCapture: { chromium: true, firefox: true, android: true, ios: false, desktop: false },
@@ -105,7 +109,8 @@ export const CAPABILITIES = {
 	// Firefox destroys its panel popup on focus loss, which aborts a WebAuthn ceremony before the
 	// OS dialog even renders: no prompt, no error, and the console dies with the document. Both
 	// register and unlock are affected, so the ceremony is handed to the detached window instead.
-	// Chromium's popup survives and is left alone. There is no in-popup fix: Firefox has no API to
+	// Chromium's popup survives on macOS and is left alone there; on Linux it does not, which
+	// useWebauthnHandoff checks at runtime (#281). There is no in-popup fix: Firefox has no API to
 	// keep a panel open, the background event page has no focus, and a content script would run
 	// under the page's origin and get the wrong rpID. See docs/security-keys.md.
 	webauthnNeedsWindow: {

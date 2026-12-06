@@ -98,6 +98,11 @@ Any of these is a failure even if everything else works:
 | No free trial | owner |
 | Purchases on the website only; no in-app purchase or purchase flow in the iOS app | owner |
 | ...and accounts are created there too: no app creates an account number | owner |
+| Auto-renew as an opt-in on the account page, off by default (2026-12-04) | owner |
+| ...a card saved at Stripe and charged from billing's daily cron, no Stripe Billing subscription | owner |
+| ...tax from the location saved with the card | owner |
+| ...the renewal notice is in the apps only, for now | owner |
+| ...charged 7 days early, retried twice, and everything deleted when it gives up | design call |
 | The hosted services answer at `mailbox.bramble.sh` and `billing.bramble.sh`, so moving them off Cloudflare is a DNS change | owner |
 | Hosted on Cloudflare, with D1 and R2 in the EU jurisdiction (fixed when each is created) | owner |
 | BTCPay (crypto payments) runs on the owner's netcup server | owner |
@@ -165,6 +170,13 @@ would never acknowledge, and everything addressed to it would sit against the qu
 activated, and enrollment gave it only the inviter's state at that moment. So activating sends a
 snapshot request (see "Gaps and self-healing"), and it merges the snapshots that answer it.
 
+**Rejoining is an exchange.** A device whose inbox says it is not active, not a member or not
+found (removed and added back, or a server that lost its data) may have posted messages that were
+never delivered, and nobody can tell which: the server's record of deliveries is what went. So on
+rejoining it also queues one snapshot for every member, and forgets when it last asked or
+answered, so the hourly limit doesn't hold the exchange back. A group already in step sends one
+snapshot per device and goes quiet, since merging what a device already has posts nothing.
+
 ### Messages
 
 A message is a sealed envelope of the same shape roster-sync sends, `{entries, roster}`, where
@@ -208,7 +220,11 @@ an unchanged stamp still counts as changed.
 ### Acknowledgement and deletion
 
 A recipient acknowledges a message only once its merge is durably written to that device's
-vault storage. Receiving is not enough. Two further rules:
+vault storage. Receiving is not enough. The merges of one inbox page are written together, in
+one write before that page's acknowledgement: a device catching up then shows where a backlog
+ends, not every step of it (a run of color changes made elsewhere used to play back one by
+one). A write that can't land (the vault locked or switched) acknowledges none of them. Two
+further rules:
 
 - **Set aside means not acknowledged.** If the merge dropped anything as future-dated, the
   recipient does not acknowledge and retries on a later fetch. Time heals it: once the clocks
@@ -445,6 +461,7 @@ joined by IP address and timing, and on the hosted service both run on Cloudflar
 | Alter or forge a message | AEAD and the sender's signature fail. Refused. |
 | Replay an old message | The merge is idempotent. No effect. |
 | Drop, withhold or delete early for one device | A sequence gap triggers a snapshot request; P2P is unaffected. Late, not lost. |
+| Lose or wipe everything it holds | Every device finds itself not active or the mailbox not found, rejoins, and sends every member a snapshot. Late, not lost. |
 | Add its own member | Needs an existing member's signature. Cannot. |
 | Name the user | Holds no identifier for a person; see "Accounts and payments". |
 | Refuse service | Denial of service only. P2P still works. |
@@ -692,8 +709,9 @@ deleted early because of payment. The app warns before `paid_through` arrives.
   Stripe Price of $2, with the months as the quantity, and the page chooses them so billing knows
   what it sold. A purchase buys the longest span of that many calendar months (6 is 184 days, 12 is
   366, 36 is 1096). Three years is the longest the service commits to at once. No
-  Stripe subscriptions and no auto-renew. Subscription-mode Checkout requires a Stripe Customer
-  record; one-time payments do not. Mullvad dropped recurring card payments for the same reason.
+  Stripe subscriptions. Subscription-mode Checkout requires a Stripe Customer record; one-time
+  payments do not. Mullvad dropped recurring card payments for the same reason. Auto-renew exists
+  only as an opt-in that gives up this wall for the account that turns it on (see "Auto-renew").
 - **Why no single month.** Stripe's card pricing is a percentage plus a fixed amount per charge
   (about 30 cents; confirm on Stripe's Canadian pricing page), which would have taken close to a
   fifth of a $2 purchase. From 6 months it is a few percent. A lost dispute's fee is still
@@ -728,6 +746,86 @@ deleted early because of payment. The app warns before `paid_through` arrives.
   keeps date, country, amount, currency and tax, and no account. Registering for the EU's
   Non-Union One Stop Shop must happen before the first EU sale; UK VAT, Canadian GST/HST/QST and
   US states are for the accountant.
+
+### Auto-renew (cards, opt-in)
+
+Off by default, and only for cards. Turning it on gives up the wall above for that account, for as
+long as it stays on: Stripe keeps a card, and billing keeps a link from it to the account. The page
+says so where the switch is: "With auto-renew on, Stripe keeps your card and we keep a link between
+it and this account until you turn it off."
+
+- **What is kept while it's on.**
+  - At Stripe, a Customer with no metadata, and the card saved on it with its billing address.
+    Checkout sets the email it collects on a Customer that has none, and puts the name and email
+    on the card, so billing removes both from the Customer and the card once the card is saved
+    (unsetting with empty values; to confirm against Stripe in the sandbox). Stripe's record of
+    each Checkout payment keeps what was entered there, as for any card purchase.
+  - In billing, one `renewals` row per account: the account id; the Customer and PaymentMethod ids,
+    sealed under billing's key as the refund window's PaymentIntent is; the months each renewal
+    buys; the country and province the card's billing address gave, for tax; the state; and the
+    current period's reference.
+  - Turning it off, a dispute on any of its charges, deleting the account, or giving up after
+    failures deletes the Customer at Stripe (which takes the card with it) and the row, at once.
+    The account is then back under the 120-day rule from its last payment.
+- **Turning it on.** Choosing Credit/Debit card on the account page offers it first, as a switch
+  ("Renew automatically"), off, with the trade-off beside it; each renewal then buys the months of
+  that purchase. Switched on, billing creates the empty Customer, and the purchase's Checkout saves
+  the card on it for charges made while the buyer is away (`setup_future_usage`), with the billing
+  address required: one trip to Stripe, and the bank's check runs once, so later renewals usually
+  need none. The paid webhook records the sale, then reads the card and its address from the
+  PaymentIntent and writes the row. Once auto-renew exists, the page shows its own section to manage
+  it; a card saved there (another card, or one to replace a card that failed) goes through Checkout
+  in setup mode, which charges nothing unless the paid time ends within 7 days.
+- **Renewing.** Billing's daily cron reads each row's paid-through date over the Accounts RPC.
+  From 7 days before it, it charges one renewal:
+  1. A `refs` row for a new reference holds the account, the days, and the tax Stripe Tax
+     calculates from the saved country and province (none in the United States, as for crypto).
+  2. One PaymentIntent for the months at $2 plus that tax, on the saved card, confirmed off-session,
+     carrying only the reference in its metadata, with the reference as its idempotency key.
+  3. Success goes through `recordSale` as any purchase does: the purchase with its 120-day link and
+     its 14-day sealed PaymentIntent, the ledger, the credit, and the tax reported to Stripe Tax.
+     It is recorded from the confirm's answer and again from `payment_intent.succeeded`, and lands
+     once.
+
+  Buying by hand meanwhile moves the paid-through date, so the renewal waits for the new one. A
+  frozen account (an open dispute) is not charged.
+- **Refunds and disputes.** A renewal is a purchase: refundable for 14 days, less the days since,
+  and disputable as any other. A dispute on one also turns auto-renew off.
+- **Failed charges.** Nothing is lost by one: past its paid time an account only collects, and
+  nothing waiting is deleted. Stripe's decline code sorts a failure into one of three kinds:
+
+  | Kind | Decline codes | What billing does |
+  | --- | --- | --- |
+  | Might pass later | everything not below (insufficient funds, issuer unavailable, generic decline) | Confirms the same PaymentIntent again 3 and 6 days later: 4 days and 1 day before the end |
+  | Needs the person | `authentication_required` | No retry: it can't pass without them. State `needs_card` |
+  | Card is dead | `expired_card`, `lost_card`, `stolen_card`, `pickup_card`, `restricted_card`, `incorrect_number`, `invalid_account` | No retry. State `needs_card` |
+
+  For `needs_card` the account page offers to save a card again, through the same setup Checkout,
+  which also runs the bank's check; the new card is charged as soon as its webhook lands. When the
+  last retry fails, or the paid time ends while still `needs_card`, auto-renew gives up: it turns
+  off and everything it kept is deleted, as above. Then the state is `stopped` until the next
+  purchase or the switch turned on again.
+- **What the apps see.** Billing hands the mailbox Worker the renewal's state, with no payment data
+  in it, through a new Accounts RPC call, `setRenewal(accountId, renewal | null)`, kept on the
+  account. The account status the apps already read gains
+  `renewal: { months, state: "on" | "retrying" | "needs_card" | "stopped" } | null`; older apps
+  ignore it. The paid-time card, from 14 days out:
+  - `on`: "Renews on {date} for {amount} plus tax", in place of the warning. This is the renewal
+    notice; it is in the apps only for now (owner), and may need to be louder.
+  - `retrying`: "Your card couldn't be charged. Bramble tries again before your time ends."
+  - `needs_card`: "Your card needs attention", with a button to the account page.
+  - `stopped`: "Auto-renew stopped: your card was declined", then the usual warning.
+- **Stripe setup.** The restricted key adds write access to Customers and PaymentIntents and read
+  access to SetupIntents and PaymentMethods, and the webhook adds `payment_intent.succeeded`.
+- **As built.** Billing's `renewals.ts`, `/v1/checkout` with `renew`, and the routes `/v1/renewal`,
+  `/v1/renewal/start`, `/v1/renewal/months` and `/v1/renewal/stop` (each opened with the number). A purchase clears a
+  `stopped` state on the account. The account page's section and the privacy policy's paragraph are
+  behind the website flag `autorenew` until billing is deployed with it. The apps' paid-time card
+  (`MailboxExpiryCard`) shows each state; on iOS, auto-renew on shows no card and the others show
+  the plain one, since the iOS app names no price and no website. Launching: deploy the mailbox
+  (migration 0004) and billing (migration 0003, the Stripe key's permissions and webhook event),
+  then drop the flag, move the policy's effective date, and add auto-renew to the mailbox help
+  article.
 
 ### Crypto: BTCPay Server
 
@@ -891,10 +989,12 @@ and desktop bind to their own pieces.
   file and answers its SHA-256, and the blob is adopted only if that matches its address. Uploads
   send the blob's own file. The web build has no native file crypto, so it moves blobs through
   JS and cannot open attachments.
-- **When a round runs.** On unlock, on resume, 3 s after a write to the vault or a change to its
-  group or this device's opt-out, every 5 minutes while open, and on "Sync now". The timer shares
-  the 3 s quiet window, so a resume landing on a tick is one round. There is no background refresh
-  yet: with the default "Immediately" auto-lock, leaving the app stops the mailbox.
+- **When a round runs.** On unlock, or at start onto a vault already unlocked; on resume, unless a
+  round started in the last minute; 3 s after a write to the vault or a change to its group or this
+  device's opt-out (a peer's roster that changes nothing isn't written, so it asks for none); every
+  5 minutes while open; and on "Sync now". The timer shares the 3 s quiet window, so a resume
+  landing on a tick is one round. There is no background refresh yet: with the default
+  "Immediately" auto-lock, leaving the app stops the mailbox.
 
 **As built on desktop** (Plan 4c, `clients/desktop/src/sync/mailbox.ts`, `blob-mover.ts`): the same
 in-process wiring, for the unlocked active vault.
@@ -902,8 +1002,9 @@ in-process wiring, for the unlocked active vault.
 - **Ticks from the shell.** The 5-minute cue is the Rust ticker the backup schedule uses
   (`backup://tick`): closing the window only hides it, and a hidden webview's timers are throttled.
   So rounds keep running from the tray while the vault stays unlocked, except on Wayland, where
-  closing destroys the window (as it stops backups there too). Bringing the window back asks for
-  a round, as a resume does on mobile.
+  closing destroys the window (as it stops backups there too). Focusing the window asks for a
+  round, as a resume does on mobile, at most once a minute. On Wayland, reopening builds a new
+  window over the still-unlocked vault, which starts the mailbox as an unlock would.
 - **Attachments never enter the webview.** `files_download_blob` streams a blob into the vault's
   folder as `.landing-<hash>`, hashing as it writes, and publishes it only on a match. Any other
   outcome removes it, and a body past `MAX_BLOB_BYTES` is abandoned. Uploads stream the stored blob

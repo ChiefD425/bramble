@@ -6,6 +6,7 @@ import { anchorIsLive } from "./detection";
 import { extensionOrigins } from "./ext-origin";
 import { hostOffset } from "./host-offset";
 import { type AliasRowState, dropdownAlias } from "./html/dropdown-alias";
+import { dropdownFills } from "./html/dropdown-fills";
 import { dropdownItem } from "./html/dropdown-item";
 import { dropdownLocked } from "./html/dropdown-locked";
 import { dropdownMore } from "./html/dropdown-more";
@@ -17,8 +18,9 @@ import { EARLY_CLICK_MS, hostIsTrustworthy } from "./legibility";
 import { onTeardown } from "./lifecycle";
 import { type MenuCollapse, startMenuCollapse } from "./menu-collapse";
 import { flipsAbove, maxMenuHeight, pickerWidth } from "./placement";
-import { type DropdownSkin, skinKey } from "./skin";
+import { styleShadow } from "./shadow-style";
 import { applyTextScale, currentTextScale, textScaleIn, watchTextScale } from "./text-scale";
+import { applyColors } from "./theme-colors";
 import type { MatchSummary } from "./types";
 
 // The autofill picker: an extension-origin iframe (primary) with a closed-shadow COEP fallback,
@@ -54,12 +56,16 @@ type RowOpts = {
 	suggest?: SuggestOpt;
 	alias?: AliasRowState;
 	carriedId?: string;
-	// Geometry and palette borrowed from the anchor field. See skin.ts.
-	skin?: DropdownSkin;
+	// The user's compact density: one-line rows.
+	compact?: boolean;
 	// The match list was capped; draw the "keep typing" note after the rows.
 	more?: boolean;
 	// A trailing "new login" row, under a login field's matches (#213).
 	newLogin?: boolean;
+	// An identity menu's last line: which kinds of detail a pick sends.
+	fills?: string;
+	// An identity menu: the field's identity token is left in place.
+	identity?: boolean;
 	// A first-paint height estimate, so a field near the bottom opens its menu above instead of
 	// below for one frame and then jumping. The real height replaces it on the UI's resize.
 	estimatedHeight?: number;
@@ -82,13 +88,22 @@ function renderKey(matches: MatchSummary[], opts?: RowOpts): string {
 	// The carried id is part of the content: the same rows with a different card marked is a
 	// different dropdown, and keyed on ids alone the badge would stay where it was first drawn.
 	const c = opts?.carriedId ? `c:${opts.carriedId}\0` : "";
-	// A re-query can land after a theme switch or a class change on the field. The skin is part of
-	// what is on screen, so an unchanged match set with a new radius or surface must repaint.
-	const s = opts?.skin ? `k:${skinKey(opts.skin)}\0` : "";
+	// The density setting can change under an open menu; the same rows drawn the other way repaint.
+	const k = opts?.compact ? "k:1\0" : "";
 	const m = opts?.more ? "m:1\0" : "";
 	const n = opts?.newLogin ? "n:1\0" : "";
+	const f = opts?.fills ? `f:${opts.fills}\0` : "";
+	const i = opts?.identity ? "i:1\0" : "";
 	return (
-		a + c + m + n + s + (opts?.suggest ? `s:${opts.suggest.password}\0` : "") + matchesKey(matches)
+		a +
+		c +
+		m +
+		n +
+		f +
+		i +
+		k +
+		(opts?.suggest ? `s:${opts.suggest.password}\0` : "") +
+		matchesKey(matches)
 	);
 }
 
@@ -128,6 +143,11 @@ function releaseAutocomplete(): void {
 // does nothing is a broken feature. Password tokens are still suppressed, because no rung of
 // login detection depends on them (the password's nearest preceding text input carries it).
 const LOAD_BEARING_TOKEN_RE = /\bone-time-code\b|\bcc-[a-z]+(-[a-z]+)*\b/i;
+// Under an identity menu its tokens are read the same way: a section's slots come from them. Every
+// one but `email`, which a login's username box carries too and whose identity reading survives on
+// the box's type. Any other menu quiets them, so the browser's own list stays out of its way.
+const IDENTITY_TOKEN_RE =
+	/\b(name|honorific-prefix|given-name|additional-name|family-name|organization|street-address|address-line[123]|address-level[12]|postal-code|country|country-name|bday(-day|-month|-year)?|tel(-[a-z]+)*)\b/i;
 
 // Route every anchorField change through here so the browser's native autofill is
 // suppressed on exactly the field Bramble is handling and restored the moment we release
@@ -136,7 +156,7 @@ const LOAD_BEARING_TOKEN_RE = /\bone-time-code\b|\bcc-[a-z]+(-[a-z]+)*\b/i;
 // cache directly; our own host insertion does, and the re-parse that follows reads whatever
 // is on the field then. Best-effort: autocomplete="off" reliably suppresses Firefox and
 // generic Chrome autofill; Chrome's own password UI on a recognized login field may persist.
-function setAnchorField(field: HTMLInputElement | null): void {
+function setAnchorField(field: HTMLInputElement | null, identity = false): void {
 	anchorField = field;
 	// A new anchor is reachable until its own hit test says otherwise.
 	lastHitTest = Number.NaN;
@@ -146,7 +166,11 @@ function setAnchorField(field: HTMLInputElement | null): void {
 		const declared = field.getAttribute("autocomplete");
 		// Nothing to gain and everything to lose: a browser has no stored one-time code to
 		// offer on a desktop, so there is no native dropdown here to get out of the way of.
-		if (declared && LOAD_BEARING_TOKEN_RE.test(declared)) return;
+		if (
+			declared &&
+			(LOAD_BEARING_TOKEN_RE.test(declared) || (identity && IDENTITY_TOKEN_RE.test(declared)))
+		)
+			return;
 		suppressedField = field;
 		suppressedAutocomplete = declared;
 		field.setAttribute("autocomplete", "off");
@@ -176,30 +200,17 @@ function anchorIsReachable(field: HTMLInputElement, rect: DOMRect): boolean {
 	const root = field.getRootNode() as Node & Partial<DocumentOrShadowRoot>;
 	// No hit testing to be had (jsdom, and any engine without CSSOM View): fail open, the way
 	// isVisibleCss does without checkVisibility. Never dismiss on a question we cannot ask.
-	if (typeof root.elementFromPoint !== "function") return true;
-	const top = root.elementFromPoint(x, y);
+	if (typeof root.elementsFromPoint !== "function") return true;
+	// Our own marks are drawn over fields, and on a box barely wider than its mark one covers the
+	// centre and everything beside it. Look under them: counting a mark itself would accept a field
+	// whose only visible part is its mark, such as one inside a closing modal.
+	const top = root.elementsFromPoint(x, y).find((el) => !affordance.ownsNode(el));
 	if (!top) return false;
-	// elementFromPoint answers with the DEEPEST element at the point, so a field that is
-	// really there answers with itself, or with an icon painted inside it. An ANCESTOR coming back
-	// means the point fell through to whatever is behind: `<body>` contains the field too, so
-	// accepting ancestors here would accept every clipped-away field there is.
-	if (top === field || field.contains(top)) return true;
-	if (!affordance.ownsNode(top)) return false;
-	// Our own in-field mark is an icon painted over the field. On a narrow field its 26px button
-	// covers the centre, and accepting the mark itself would count a field whose only visible part
-	// is the mark, such as one inside a closing modal. Ask beside it instead: a point inside the
-	// field, stepped in from the mark toward the inline start and clamped to stay inside.
-	const markInset =
-		Number.parseFloat(
-			top instanceof Element ? getComputedStyle(top).getPropertyValue("--mark-inset") : "",
-		) || 30;
-	const rtl = getComputedStyle(field).direction === "rtl";
-	const markEdge = rtl ? rect.left + markInset : rect.right - markInset;
-	const besideX = rtl
-		? Math.min(rect.right - 3, markEdge + 40)
-		: Math.max(rect.left + 3, markEdge - 40);
-	const beside = root.elementFromPoint(besideX, y);
-	return beside === field || (beside instanceof Element && field.contains(beside));
+	// The topmost element at the point: a field that is really there answers with itself, or with
+	// an icon painted inside it. An ANCESTOR coming back means the point fell through to whatever
+	// is behind: `<body>` contains the field too, so accepting ancestors here would accept every
+	// clipped-away field there is.
+	return top === field || field.contains(top);
 }
 
 function matchesKey(matches: MatchSummary[]): string {
@@ -320,9 +331,6 @@ let lastMoveTs = 0;
 const SCROLL_SETTLE_MS = 120;
 
 function startPositionTracking(): void {
-	// The mark shares the field's rect instead of running a second loop: the picker already reads
-	// it every frame while the menu is open.
-	affordance.suspendTracking();
 	if (trackingRaf !== null) {
 		// A renderer swap (iframe -> shadow fallback, or a re-mount) reuses the running loop. Drop
 		// the baseline so the next tick re-anchors instead of reading the new host's geometry as a
@@ -343,11 +351,11 @@ function startPositionTracking(): void {
 		const host = activeHost();
 		if (!host || !anchorField) {
 			trackingRaf = null;
-			affordance.resumeTracking();
 			return;
 		}
 		const rect = anchorField.getBoundingClientRect();
-		affordance.reposition(rect);
+		// The field's mark takes the same rect, so the menu and the mark move together.
+		affordance.reposition(anchorField, rect);
 		if (Number.isNaN(lastHitTest) || ts - lastHitTest >= HIT_TEST_MS) {
 			lastHitTest = ts;
 			anchorUnreachable = !anchorIsReachable(anchorField, rect);
@@ -399,7 +407,6 @@ function stopPositionTracking(): void {
 		trackingRaf = null;
 	}
 	scrollHidden = false;
-	affordance.resumeTracking();
 }
 
 // --- Shadow dropdown (COEP fallback renderer) ---
@@ -438,26 +445,6 @@ function positionDropdown(field: HTMLInputElement): void {
 	positionHostElement(dropdownEl, field);
 }
 
-/** Apply the field's geometry and palette to the shadow menu. Every value has already been
- *  parsed and re-serialized by skin.ts; this only turns it into custom properties. */
-function applySkin(el: HTMLElement, skin?: DropdownSkin): void {
-	if (!skin) return;
-	el.style.setProperty("--tp-radius", `${skin.radius}px`);
-	el.style.setProperty("--tp-surface", skin.surface);
-	el.style.setProperty("--tp-foreground", skin.ink);
-	el.style.setProperty("--tp-muted", skin.muted);
-	el.style.setProperty(
-		"--tp-border",
-		skin.border || `color-mix(in oklab, ${skin.ink} 18%, transparent)`,
-	);
-	// Deliberately not the field's font: this renderer lives in the page's document, so the page's
-	// @font-face rules apply inside the closed root and could draw the menu in blank or swapped
-	// glyphs. The extension-origin iframe keeps the sampled font; page fonts cannot reach it.
-	el.classList.toggle("tp-dark", skin.dark);
-	el.classList.toggle("tp-compact", skin.compact);
-	el.style.colorScheme = skin.dark ? "dark" : "light";
-}
-
 function mountDropdown(
 	field: HTMLInputElement,
 	bodyHtml: string,
@@ -465,8 +452,8 @@ function mountDropdown(
 	animate = false,
 ): ShadowRoot {
 	removeDropdown();
-	setAnchorField(field);
-	pickerCompact = opts?.skin?.compact === true;
+	setAnchorField(field, opts?.identity === true);
+	pickerCompact = opts?.compact === true;
 	pickerEstimate = opts?.estimatedHeight ?? 0;
 
 	const root = document.createElement("div");
@@ -479,15 +466,20 @@ function mountDropdown(
 	const shadow = root.attachShadow({ mode: "closed" });
 	// Box styling lives on the inner .tp-dropdown (not :host) so the host page's
 	// CSS reset can't reach it across the shadow boundary.
-	shadow.innerHTML = `${dropdownStyles}<div class="tp-dropdown${animate ? " tp-animate" : ""}" role="listbox" aria-label="${t("autofillOpenMenu")}">${bodyHtml}</div>`;
+	shadow.innerHTML = `<div class="tp-dropdown${animate ? " tp-animate" : ""}" role="listbox" aria-label="${t("autofillOpenMenu")}">${bodyHtml}</div>`;
+	styleShadow(shadow, dropdownStyles);
 	watchTextScale();
 	applyTextScale(shadow, shadow.querySelector(".tp-dropdown") as HTMLElement);
 	const listEl = shadow.querySelector<HTMLElement>(".tp-dropdown");
-	if (listEl?.querySelector(".tp-more")) listEl.setAttribute("aria-describedby", "tp-more-note");
+	if (listEl) applyColors(listEl);
+	// The notes under the rows describe the list: the capped-list note, and what an identity sends.
+	const notes = [".tp-more", ".tp-fills"]
+		.map((sel) => listEl?.querySelector(sel)?.id)
+		.filter((id): id is string => !!id);
+	if (listEl && notes.length > 0) listEl.setAttribute("aria-describedby", notes.join(" "));
 	dropdownShadow = shadow;
 	shadowHighlight = -1;
 	shadowOtpOnly = opts?.otpOnly === true;
-	applySkin(shadow.querySelector<HTMLElement>(".tp-dropdown") ?? root, opts?.skin);
 
 	dropdownEl = root;
 	document.body.appendChild(dropdownEl);
@@ -516,19 +508,22 @@ function buildDropdown(matches: MatchSummary[], field: HTMLInputElement, opts?: 
 	// Suggest row (if any) leads, then the matches. Join verbatim (each piece is
 	// already escaped html) rather than interpolating strings, which would re-escape.
 	const parts: string[] = [];
-	if (opts?.alias) parts.push(dropdownAlias(opts.alias));
+	// The alias row leads a list of its own; under entries (a sign-up's identities) it follows.
+	if (opts?.alias && matches.length === 0) parts.push(dropdownAlias(opts.alias));
 	if (opts?.suggest) parts.push(dropdownSuggest(opts.suggest.password));
 	for (const m of matches) {
 		parts.push(
 			dropdownItem({
 				...m,
 				carried: m.id === opts?.carriedId,
-				compact: opts?.skin?.compact === true,
+				compact: opts?.compact === true,
 			}),
 		);
 	}
+	if (opts?.alias && matches.length > 0) parts.push(dropdownAlias(opts.alias));
 	if (opts?.more) parts.push(dropdownMore());
 	if (opts?.newLogin) parts.push(dropdownNewLogin());
+	if (opts?.fills) parts.push(dropdownFills(opts.fills));
 	// A changed list on an already-open menu (the user typing) re-mounts the host; only a fresh
 	// open gets the entrance animation, or every keystroke would replay it.
 	const fresh = !dropdownEl || anchorField !== field || openDropdownKind !== "matches";
@@ -583,13 +578,13 @@ function buildDropdown(matches: MatchSummary[], field: HTMLInputElement, opts?: 
 	});
 }
 
-function buildLockedDropdown(field: HTMLInputElement, skin?: DropdownSkin): void {
+function buildLockedDropdown(field: HTMLInputElement): void {
 	if (dropdownEl && anchorField === field && openDropdownKind === "locked") {
 		positionDropdown(field);
 		return;
 	}
 	const fresh = !dropdownEl || anchorField !== field || openDropdownKind !== "locked";
-	const root = mountDropdown(field, dropdownLocked(), { skin }, fresh);
+	const root = mountDropdown(field, dropdownLocked(), undefined, fresh);
 	openDropdownKind = "locked";
 
 	// mousedown beats the field's blur; otherwise the row never gets the click.
@@ -632,11 +627,15 @@ type IframeRender =
 			suggest?: SuggestOpt;
 			alias?: AliasRowState;
 			carriedId?: string;
-			skin?: DropdownSkin;
+			// The user's compact density: one-line rows.
+			compact?: boolean;
 			// The match list was capped; draw the "keep typing" note after the rows.
 			more?: boolean;
 			// A trailing "new login" row, under a login field's matches (#213).
 			newLogin?: boolean;
+			// An identity menu's last line.
+			fills?: string;
+			identity?: boolean;
 			// True only for a fresh open; a filtered re-render stays still.
 			animate?: boolean;
 			// The menu was placed above the field, so it unfolds from the field's top edge.
@@ -646,7 +645,6 @@ type IframeRender =
 	  }
 	| {
 			kind: "locked";
-			skin?: DropdownSkin;
 			animate?: boolean;
 			above?: boolean;
 			estimatedHeight?: number;
@@ -688,7 +686,7 @@ function preloadUi(): void {
 
 /** Hide the iframe host (kept alive for reuse). */
 function hideIframe(): void {
-	affordance.setExpanded(false);
+	affordance.setExpanded(null);
 	// The UI dedupes height reports; clear its last value so the next open reports its height
 	// again. Without this, a dismissed menu reopened at the same height never reports it, and the
 	// host can come back at zero height with the rows rendered but invisible.
@@ -791,9 +789,10 @@ function flushPendingRender(): void {
 			suggest: render.suggest,
 			alias: render.alias,
 			carriedId: render.carriedId,
-			skin: render.skin,
+			compact: render.compact === true,
 			more: render.more === true,
 			newLogin: render.newLogin === true,
+			fills: render.fills,
 			animate: render.animate === true,
 			above: render.above === true,
 			maxHeight: pickerMaxHeight,
@@ -801,7 +800,6 @@ function flushPendingRender(): void {
 	} else {
 		postToUi({
 			type: "RENDER_LOCKED",
-			skin: render.skin,
 			animate: render.animate === true,
 			above: render.above === true,
 			maxHeight: pickerMaxHeight,
@@ -829,9 +827,11 @@ function armReadinessTimeout(): void {
 					alias: render.alias,
 					more: render.more === true,
 					newLogin: render.newLogin === true,
-					skin: render.skin,
+					fills: render.fills,
+					identity: render.identity === true,
+					compact: render.compact === true,
 				});
-			else buildLockedDropdown(field, render.skin);
+			else buildLockedDropdown(field);
 		}
 	}, 700);
 }
@@ -841,8 +841,8 @@ function iframeShow(field: HTMLInputElement, render: IframeRender): void {
 	ensureIframeHost();
 	if (!wasVisible) pickerHeight = 0;
 	if (!iframeHostEl) return;
-	setAnchorField(field);
-	pickerCompact = render.kind === "matches" && render.skin?.compact === true;
+	setAnchorField(field, render.kind === "matches" && render.identity === true);
+	pickerCompact = render.kind === "matches" && render.compact === true;
 	pickerEstimate = render.estimatedHeight ?? 0;
 	render.animate = !wasVisible;
 	positionHostElement(iframeHostEl, field);
@@ -860,9 +860,11 @@ function iframeShow(field: HTMLInputElement, render: IframeRender): void {
 					carriedId: render.carriedId,
 					more: render.more === true,
 					newLogin: render.newLogin === true,
-					skin: render.skin,
+					fills: render.fills,
+					identity: render.identity === true,
+					compact: render.compact === true,
 				})
-			: `\0locked${render.skin ? `k:${skinKey(render.skin)}` : ""}`;
+			: "\0locked";
 	if (iframeReady && key === iframeMatchesKey) return;
 	iframeMatchesKey = key;
 	pendingRender = render;
@@ -956,24 +958,22 @@ function showMatchesUi(matches: MatchSummary[], field: HTMLInputElement, opts?: 
 		suggest: opts?.suggest,
 		alias: opts?.alias,
 		carriedId: opts?.carriedId,
-		skin: opts?.skin,
+		compact: opts?.compact === true,
 		more: opts?.more === true,
 		newLogin: opts?.newLogin === true,
+		fills: opts?.fills,
+		identity: opts?.identity === true,
 		estimatedHeight: opts?.estimatedHeight,
 	});
 }
 
-function showLockedUi(
-	field: HTMLInputElement,
-	skin?: DropdownSkin,
-	estimatedHeight?: number,
-): void {
+function showLockedUi(field: HTMLInputElement, estimatedHeight?: number): void {
 	cancelExit();
 	if (uiMode === "shadow") {
-		buildLockedDropdown(field, skin);
+		buildLockedDropdown(field);
 		return;
 	}
-	iframeShow(field, { kind: "locked", skin, estimatedHeight });
+	iframeShow(field, { kind: "locked", estimatedHeight });
 }
 
 // Handshake: READY from OUR iframe's window on an extension origin (a page-forged postMessage has a

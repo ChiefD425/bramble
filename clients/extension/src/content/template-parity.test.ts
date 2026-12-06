@@ -11,13 +11,17 @@
 import { describe, expect, it } from "vitest";
 import uiSource from "../autofill-ui.ts?raw";
 import { html as uiHtml } from "../autofill-ui-template";
+import fieldPage from "../corner-field.html?raw";
+import fieldSource from "../corner-field.ts?raw";
 import aliasSource from "./html/dropdown-alias.ts?raw";
+import fillsSource from "./html/dropdown-fills.ts?raw";
 import itemSource from "./html/dropdown-item.ts?raw";
 import moreSource from "./html/dropdown-more.ts?raw";
 import newLoginSource from "./html/dropdown-new-login.ts?raw";
 import stylesSource from "./html/dropdown-styles.ts?raw";
-import skinSource from "./skin.ts?raw";
+import { themeTokens } from "./html/theme-tokens";
 import { html as contentHtml } from "./template";
+import colorsSource from "./theme-colors.ts?raw";
 
 const HOSTILE = [
 	"<script>alert(1)</script>",
@@ -135,17 +139,6 @@ describe("the new-login row is identical in both renderers", () => {
 	});
 });
 
-// The iframe cannot import skin.ts as a value: both entries would share it, Vite would hoist it
-// into a chunk, and the content script cannot import one. The constant is copied, so pin it.
-describe("the corner-radius ceiling is the same in both renderers", () => {
-	const value = (src: string): string | undefined => src.match(/const MAX_RADIUS = (\d+);/)?.[1];
-
-	it("matches content/skin.ts", () => {
-		expect(value(uiSource)).toBeDefined();
-		expect(value(uiSource)).toBe(value(skinSource));
-	});
-});
-
 // The avatar initials live twice for the same reason the escaper does. A name that produces a
 // broken surrogate in one renderer and a whole emoji in the other is exactly the drift this
 // catches; keep the two functions byte-identical.
@@ -163,6 +156,72 @@ describe("the avatar initials are identical in both renderers", () => {
 	});
 });
 
+// The avatar colour is picked the same way twice. Drifted, an entry would change colour between a
+// page where the menu is an iframe and one where it falls back to the shadow renderer.
+describe("the avatar colour is identical in both renderers", () => {
+	function hueSource(src: string): string {
+		const start = src.indexOf("function hueFor(");
+		expect(start).toBeGreaterThan(-1);
+		const end = src.indexOf("\n}\n", start);
+		expect(end).toBeGreaterThan(start);
+		return src.slice(start, end + 3);
+	}
+
+	it("picks the same colour", () => {
+		expect(hueSource(uiSource)).toBe(hueSource(itemSource));
+	});
+
+	it("draws every colour it can pick in both stylesheets", () => {
+		for (const src of [uiSource, stylesSource]) {
+			for (let i = 0; i < 9; i++) expect(src).toContain(`.tp-hue-${i} {`);
+			expect(src).not.toContain(".tp-hue-9 {");
+		}
+		expect(hueSource(itemSource)).toContain("% 9;");
+	});
+});
+
+// The colours from Settings > Appearance are painted three times: the shadow menu and the save card
+// (content/theme-colors.ts), the iframe menu and the card's username box. Drifted, one of them would
+// wear the palette and its neighbour not.
+describe("the shared colours are painted the same way everywhere", () => {
+	/** From `marker` to the end of that declaration: a function's closing brace, or a const's. */
+	function source(src: string, marker: string, end: string): string {
+		const start = src.indexOf(marker);
+		expect(start).toBeGreaterThan(-1);
+		const stop = src.indexOf(end, start);
+		expect(stop).toBeGreaterThan(start);
+		return src.slice(start, stop + end.length);
+	}
+	const copies = [uiSource, fieldSource];
+
+	it("maps the same palette colours to the same properties", () => {
+		const tokens = (src: string) => source(src, "const COLOR_TOKENS = [", "] as const;");
+		for (const src of copies) expect(tokens(src)).toBe(tokens(colorsSource));
+	});
+
+	it("paints and reads the stored value identically", () => {
+		for (const fn of ["function paintColors(", "function sharedColors("]) {
+			for (const src of copies) {
+				expect(source(src, fn, "\n}\n")).toBe(source(colorsSource, fn, "\n}\n"));
+			}
+		}
+	});
+
+	it("reads the key the popup writes", () => {
+		for (const src of [...copies, colorsSource]) {
+			expect(src).toContain('COLORS_KEY = "display.colors"');
+		}
+	});
+
+	it("starts from the same Bramble colours, dark by the class it sets rather than the OS alone", () => {
+		expect(uiSource).toContain(themeTokens(".tp-list"));
+		expect(fieldPage).toContain(themeTokens("input"));
+		for (const src of [uiSource, fieldPage, stylesSource]) {
+			expect(src).not.toContain("@media (prefers-color-scheme");
+		}
+	});
+});
+
 // The note after a capped match list. Added to one renderer only, a user on a COEP page sees 50
 // rows with no explanation, or the other sees a note with no cap.
 describe("the capped-list note is in both renderers", () => {
@@ -176,6 +235,20 @@ describe("the capped-list note is in both renderers", () => {
 		expect(moreSource).toContain('class="tp-more"');
 		expect(moreSource).toContain('t("menuMore")');
 		expect(stylesSource).toContain(".tp-more {");
+	});
+});
+
+// An identity menu's last line, what a pick will send. In one renderer only, a person on the other
+// picks without seeing which of their details leave.
+describe("the identity Fills line is in both renderers", () => {
+	it("is drawn by the iframe renderer", () => {
+		expect(uiSource).toContain('class="tp-fills"');
+		expect(uiSource).toContain(".tp-fills {");
+	});
+
+	it("is drawn by the shadow renderer", () => {
+		expect(fillsSource).toContain('class="tp-fills"');
+		expect(stylesSource).toContain(".tp-fills {");
 	});
 });
 

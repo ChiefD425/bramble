@@ -92,6 +92,8 @@ export interface VaultListItem {
 	tagKeys?: string[];
 	/** Has at least one attachment, for the attachments filter. */
 	hasFiles?: boolean;
+	/** A type this build can only show: no edit, no duplicate. */
+	readOnly?: true;
 }
 
 interface VaultHomeProps {
@@ -107,6 +109,7 @@ interface VaultHomeProps {
 	onDuplicateEntry?: (id: string) => void;
 	/** Absent where files can't be added. */
 	onAttachEntry?: (id: string) => void;
+	onSetArchived?: (id: string, archived: boolean) => void;
 	/**
 	 * The decrypted entries behind `items`. Bulk actions run on real entries (an export
 	 * needs the secrets, a delete needs the passkey count), which a list projection drops.
@@ -141,6 +144,7 @@ export function VaultHome({
 	onDeleteEntry,
 	onDuplicateEntry,
 	onAttachEntry,
+	onSetArchived,
 	entries,
 	onUseEntry,
 	onFillEntry,
@@ -465,10 +469,12 @@ export function VaultHome({
 											copyItems={item.copyItems}
 											launchUrl={item.launchUrl}
 											onSelect={onSelectEntry}
-											onEdit={onEditEntry}
+											onEdit={item.readOnly ? undefined : onEditEntry}
 											onDelete={onDeleteEntry}
-											onDuplicate={onDuplicateEntry}
+											onDuplicate={item.readOnly ? undefined : onDuplicateEntry}
 											onAttach={onAttachEntry}
+											archived={item.archived}
+											onSetArchived={onSetArchived}
 											onUse={onUseEntry}
 											onFill={
 												item.type === "login" && matchedIds?.has(item.id) ? onFillEntry : undefined

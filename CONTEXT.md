@@ -56,6 +56,12 @@ module-level concepts that name good seams.
   archived and live as disjoint views rather than a filter over one list
   (`VaultSearch.archived`), so an archived entry can never be mistaken for a live
   one in a list the user fills from.
+- **Identity**: the entry type that answers what forms ask about a person: `person`
+  (title, first, middle, last), email, phone, company, `address` (a multi-line street, city,
+  region, postal code, country code) and birthday (docs/identities.md). Not the sync identity of a
+  vault, the iOS credential identities a provider registers, or the content identity
+  `entry-identity.ts` compares imports by. `person` and `address` are nested so each is one sync
+  part on every build.
 - **Tags** — free-form labels on an entry (`tags?: string[]`), the vault's organisation
   axis. Every rule about them lives in `core/vault/tags.ts` and nowhere else: tags display
   as typed but compare case-insensitively (`tagKey`), whitespace is hyphenated so every
@@ -185,7 +191,5 @@ Two consequences worth stating, because both have been got wrong:
 - **Trigger mode**: `pref.autofillTrigger`, the Settings choice of how the list is
   reached: `icon` draws the mark and nothing else, `focus` opens the list on focus,
   and `shortcut` draws nothing and leaves the browser command as the only path.
-- **Skin**: the menu's sampled look (`content/skin.ts`): corner radius, surface,
-  ink, hairline and font, read from the anchor field.
 - **Carry**: the card or login this tab picked last, so the next field's menu leads
   with the entry already used on the page.

@@ -4,7 +4,8 @@ import { cardBrand } from "../util/card";
 import { deriveKeyType } from "../util/ssh";
 import { mimeFor } from "../vault/mime";
 import { normalizeTags } from "../vault/tags";
-import { PIF_FORMAT_ERROR, parseOnePif, pifPaths } from "./onepassword-1pif";
+import { type IdentityFieldMap, toIdentity } from "./identity";
+import { dayOf, PIF_FORMAT_ERROR, parseOnePif, pifPaths } from "./onepassword-1pif";
 import {
 	asText,
 	missingFilesWarning,
@@ -14,7 +15,7 @@ import {
 	toCustomFields,
 	unzipCapped,
 } from "./shared";
-import type { ImportAttachment, ImportResult } from "./types";
+import type { ImportAttachment, ImportParserContext, ImportResult } from "./types";
 
 // 1Password .1pux = a zip whose export.data is JSON (accounts > vaults > items), with each file
 // under files/, named by the documentId export.data refers to it by.
@@ -34,7 +35,21 @@ const valueSchema = z.object({
 	phone: z.string().nullish(),
 	url: z.string().nullish(),
 	date: z.number().nullish(),
+	// A dropdown's choice: an Identity's sex, a licence's class.
+	menu: z.string().nullish(),
+	gender: z.string().nullish(),
+	creditCardType: z.string().nullish(),
 	file: fileSchema.nullish(),
+	// An Identity's address, one structured value.
+	address: z
+		.object({
+			street: z.string().nullish(),
+			city: z.string().nullish(),
+			state: z.string().nullish(),
+			zip: z.string().nullish(),
+			country: z.string().nullish(),
+		})
+		.nullish(),
 });
 const fieldSchema = z.object({
 	id: z.string().nullish(),
@@ -85,6 +100,78 @@ const CAT_LOGIN = "001";
 const CAT_CARD = "002";
 const CAT_PASSWORD = "005";
 const CAT_SSH_KEY = "114";
+const CAT_IDENTITY = "004";
+
+/** Where an Identity's field ids go; its address arrives as address.street and so on. */
+const ONE_PASSWORD_IDENTITY: IdentityFieldMap = {
+	first: "firstname",
+	middle: "initial",
+	last: "lastname",
+	email: ["email"],
+	phone: ["defphone", "cellphone", "homephone", "busphone"],
+	company: ["company"],
+	street: ["address.street"],
+	city: "address.city",
+	region: ["address.state"],
+	postalCode: "address.zip",
+	country: "address.country",
+	birthday: "birthdate",
+};
+
+/** An Identity item; whatever it holds besides stays a custom field under its title. */
+function mapIdentity(item: OpItem, name: string, notes: string | undefined): EntryData {
+	const source: Record<string, string> = {};
+	const titles = new Map<string, string>();
+	const hidden: string[] = [];
+	// A person may keep their email or phone in a field they added rather than the built-in one.
+	const emails: string[] = [];
+	const phones: string[] = [];
+	for (const section of item.details?.sections ?? []) {
+		for (const f of section.fields ?? []) {
+			const id = f.id ?? "";
+			if (!id) continue;
+			if (f.value?.email) emails.push(id);
+			if (typeof f.value?.phone === "string") phones.push(id);
+			const address = f.value?.address;
+			if (address) {
+				for (const part of ["street", "city", "state", "zip", "country"] as const) {
+					source[`address.${part}`] = address[part] ?? "";
+				}
+				continue;
+			}
+			const value = readValue(f.value);
+			source[id] = value.text;
+			titles.set(id, f.title || id);
+			if (value.hidden) hidden.push(id);
+		}
+	}
+	const identity = toIdentity(
+		source,
+		{
+			...ONE_PASSWORD_IDENTITY,
+			email: [...new Set(["email", ...emails])],
+			phone: [...new Set([...(ONE_PASSWORD_IDENTITY.phone ?? []), ...phones])],
+			hidden,
+		},
+		{ name },
+	);
+	const customFields = [
+		...(identity.customFields ?? []).map((c) => ({ ...c, key: titles.get(c.key) ?? c.key })),
+		...siteFields(item),
+	];
+	return { ...identity, notes, customFields: customFields.length > 0 ? customFields : undefined };
+}
+
+/** An item's websites when it isn't a login: kept, never filled. */
+function siteFields(item: OpItem): RawField[] {
+	return allUrls(item).map((value) => ({ key: "URL", value }));
+}
+
+/** YYYYMM as MM/YYYY. */
+function monthYearText(n: number): string {
+	const s = String(n);
+	return /^\d{6}$/.test(s) ? `${s.slice(4)}/${s.slice(0, 4)}` : s;
+}
 // Secure note (003) and every other category fall through to the note mapping.
 
 // Collapse a section field's polymorphic value into text + masking + optional TOTP.
@@ -92,19 +179,31 @@ function readValue(v: OpValue | null | undefined): {
 	text: string;
 	hidden: boolean;
 	totp?: string;
+	/** A card expiry's YYYYMM, as written. */
+	monthYear?: number;
 } {
 	if (!v) return { text: "", hidden: false };
 	if (typeof v.totp === "string") return { text: v.totp, hidden: false, totp: v.totp };
 	if (typeof v.concealed === "string") return { text: v.concealed, hidden: true };
 	if (typeof v.string === "string") return { text: v.string, hidden: false };
 	if (typeof v.creditCardNumber === "string") return { text: v.creditCardNumber, hidden: false };
-	if (typeof v.monthYear === "number") return { text: String(v.monthYear), hidden: false };
+	if (typeof v.monthYear === "number") {
+		return { text: monthYearText(v.monthYear), hidden: false, monthYear: v.monthYear };
+	}
 	if (typeof v.url === "string") return { text: v.url, hidden: false };
 	if (typeof v.phone === "string") return { text: v.phone, hidden: false };
-	if (typeof v.date === "number") return { text: String(v.date), hidden: false };
+	if (typeof v.date === "number") return { text: dayOf(v.date), hidden: false };
+	for (const choice of [v.menu, v.gender, v.creditCardType]) {
+		if (typeof choice === "string") return { text: choice, hidden: false };
+	}
 	if (typeof v.email === "string") return { text: v.email, hidden: false };
 	if (v.email && typeof v.email === "object")
 		return { text: v.email.email_address ?? "", hidden: false };
+	if (v.address) {
+		const { street, city, state, zip, country } = v.address;
+		const text = [street, city, state, zip, country].filter(Boolean).join(", ");
+		return { text, hidden: false };
+	}
 	return { text: "", hidden: false };
 }
 
@@ -114,6 +213,7 @@ interface FlatField {
 	text: string;
 	hidden: boolean;
 	totp?: string;
+	monthYear?: number;
 }
 
 function flattenFields(item: OpItem): FlatField[] {
@@ -186,7 +286,7 @@ function mapCard(item: OpItem, name: string, notes: string | undefined): CardEnt
 				break;
 			case "expiry": {
 				// 1Password encodes expiry as one integer YYYYMM (e.g. 202703).
-				const n = Number(f.text);
+				const n = f.monthYear ?? Number(f.text);
 				if (Number.isFinite(n) && n > 0) {
 					expYear = String(Math.floor(n / 100));
 					expMonth = String(n % 100);
@@ -242,7 +342,12 @@ function mapNote(item: OpItem, name: string, notes: string | undefined): EntryDa
 		value: f.text,
 		hidden: f.hidden,
 	}));
-	return { type: "note", name, notes, customFields: toCustomFields(extras) };
+	return {
+		type: "note",
+		name,
+		notes,
+		customFields: toCustomFields([...extras, ...siteFields(item)]),
+	};
 }
 
 // The files an item names: a Document item's own, then any on its fields.
@@ -278,8 +383,11 @@ const isZip = (raw: string | Uint8Array): raw is Uint8Array =>
  * Parse a 1Password export: a .1pux (1Password 8), or 1Password 7's .1pif, picked as its
  * data.1pif or as the export folder zipped up, which brings its attachments too.
  */
-export function parseOnePassword(raw: string | Uint8Array): ImportResult {
-	if (!isZip(raw)) return parseOnePif(asText(raw));
+export function parseOnePassword(
+	raw: string | Uint8Array,
+	context: Pick<ImportParserContext, "identities"> = {},
+): ImportResult {
+	if (!isZip(raw)) return parseOnePif(asText(raw), undefined, context);
 	const files = unzipCapped(raw, "Couldn't read this file. It may be corrupt.");
 	const exportData =
 		files["export.data"] ?? Object.entries(files).find(([p]) => p.endsWith("export.data"))?.[1];
@@ -289,7 +397,7 @@ export function parseOnePassword(raw: string | Uint8Array): ImportResult {
 	}
 	const pif = pifs[0];
 	if (!exportData && pif) {
-		return parseOnePif(asText(files[pif] ?? new Uint8Array()), { files, path: pif });
+		return parseOnePif(asText(files[pif] ?? new Uint8Array()), { files, path: pif }, context);
 	}
 	const parsed = parseZippedJson(files, {
 		findData: () => exportData,
@@ -322,6 +430,11 @@ export function parseOnePassword(raw: string | Uint8Array): ImportResult {
 						break;
 					case CAT_SSH_KEY:
 						entry = mapSshKey(item, name, notes);
+						break;
+					case CAT_IDENTITY:
+						entry = context.identities
+							? mapIdentity(item, name, notes)
+							: mapNote(item, name, notes);
 						break;
 					default:
 						entry = mapNote(item, name, notes);

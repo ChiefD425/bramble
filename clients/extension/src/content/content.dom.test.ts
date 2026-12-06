@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import en from "../../public/_locales/en/messages.json";
 import {
 	defaultOffscreen,
 	extensionSender,
@@ -176,6 +177,31 @@ vi.mock("./fill", () => ({
 	submitFromField,
 }));
 
+const fillIdentity = vi.fn(
+	async (
+		..._args: unknown[]
+	): Promise<{ written: number; notFilled: string[]; cancelled: boolean }> => ({
+		written: 1,
+		notFilled: [],
+		cancelled: false,
+	}),
+);
+const cancelIdentityFill = vi.fn();
+const endIdentityFillPass = vi.fn();
+vi.mock("./identity-fill", () => ({
+	fillIdentity: (...args: unknown[]) => fillIdentity(...args),
+	cancelIdentityFill: () => cancelIdentityFill(),
+	endIdentityFillPass: () => endIdentityFillPass(),
+}));
+
+/** Local storage as the content script sees it: an identity has reached this device. */
+const SEEN = "pref.identityAutofillSeen";
+type StorageListener = (changes: Record<string, { newValue?: unknown }>, area: string) => void;
+const storageListeners: StorageListener[] = [];
+function storageChanged(key: string, newValue: unknown): void {
+	for (const listener of storageListeners) listener({ [key]: { newValue } }, "local");
+}
+
 type MessageListener = (
 	message: unknown,
 	sender: unknown,
@@ -195,6 +221,10 @@ let onMessage: MessageListener | null = null;
 		sendMessage: vi.fn(),
 		getURL: (p: string) => p,
 	},
+	storage: {
+		local: { get: async (key: string) => (key === SEEN ? { [SEEN]: true } : {}) },
+		onChanged: { addListener: (fn: StorageListener) => storageListeners.push(fn) },
+	},
 	i18n: { getMessage: (key: string) => key },
 };
 
@@ -210,7 +240,8 @@ document.addEventListener = ((
 			type === "mousedown" ||
 			type === "input" ||
 			type === "keydown" ||
-			type === "focusin") &&
+			type === "focusin" ||
+			type === "click") &&
 		typeof listener === "function"
 	) {
 		trustedInteractionListeners.set(type, listener);
@@ -219,14 +250,16 @@ document.addEventListener = ((
 }) as typeof document.addEventListener;
 await import("./content");
 document.addEventListener = nativeAddEventListener;
+// The content script's own affordance, imported once its chrome stub and mocks are in place.
+const { __shadowRootForTest, affordance } = await import("./affordance");
 const askedLiveAtLoad = safeRequest.mock.calls.some(
 	([m]) => (m as { type?: string }).type === "AUTOFILL_LAUNCH_LIVE",
 );
 
 function dispatchTrustedInteraction(
-	type: "pointerdown" | "mousedown" | "input" | "keydown" | "focusin",
+	type: "pointerdown" | "mousedown" | "input" | "keydown" | "focusin" | "click",
 	target: HTMLElement,
-	init?: { inputType?: string },
+	init?: { inputType?: string; key?: string; altKey?: boolean; clientX?: number; clientY?: number },
 ): void {
 	const nativeEvent =
 		type === "input"
@@ -235,7 +268,19 @@ function dispatchTrustedInteraction(
 					composed: true,
 					inputType: init?.inputType ?? "insertText",
 				})
-			: new MouseEvent(type, { bubbles: true, composed: true });
+			: type === "keydown"
+				? new KeyboardEvent(type, {
+						bubbles: true,
+						composed: true,
+						key: init?.key ?? "",
+						altKey: init?.altKey === true,
+					})
+				: new MouseEvent(type, {
+						bubbles: true,
+						composed: true,
+						clientX: init?.clientX ?? 0,
+						clientY: init?.clientY ?? 0,
+					});
 	const event = new Proxy(nativeEvent, {
 		get(inner, property) {
 			if (property === "isTrusted") return true;
@@ -982,8 +1027,8 @@ describe("content: row density", () => {
 		invalidatePageFields();
 	});
 
-	const skinOf = (call: unknown[] | undefined) =>
-		(call?.[2] as { skin?: { compact?: boolean } } | undefined)?.skin;
+	const compactOf = (call: unknown[] | undefined) =>
+		(call?.[2] as { compact?: boolean } | undefined)?.compact;
 
 	function openWith(density: "compact" | "comfortable"): void {
 		const user = document.getElementById("user") as HTMLInputElement;
@@ -992,14 +1037,14 @@ describe("content: row density", () => {
 		send({ type: "AUTOFILL_MATCHES", payload: result({ logins: [LOGIN], density }) });
 	}
 
-	it("draws the comfortable two-row skin by default", () => {
+	it("draws comfortable two-line rows by default", () => {
 		openWith("comfortable");
-		expect(skinOf(showMatches.mock.calls.at(-1))?.compact).not.toBe(true);
+		expect(compactOf(showMatches.mock.calls.at(-1))).not.toBe(true);
 	});
 
 	it("keeps comfortable rows on a short field", () => {
-		// The field-height compact skin is for the menu's chrome, not the row layout. A 32px input
-		// used to force one-line rows on the comfortable default; the user's setting must win.
+		// Row density is the user's setting, never the field's height. A 32px input once forced
+		// one-line rows on the comfortable default.
 		const user = document.getElementById("user") as HTMLInputElement;
 		user.getBoundingClientRect = () =>
 			({
@@ -1014,19 +1059,19 @@ describe("content: row density", () => {
 				toJSON: () => ({}),
 			}) as DOMRect;
 		openWith("comfortable");
-		expect(skinOf(showMatches.mock.calls.at(-1))?.compact).not.toBe(true);
+		expect(compactOf(showMatches.mock.calls.at(-1))).not.toBe(true);
 	});
 
 	it("draws compact rows when the query says compact", () => {
 		openWith("compact");
-		expect(skinOf(showMatches.mock.calls.at(-1))?.compact).toBe(true);
+		expect(compactOf(showMatches.mock.calls.at(-1))).toBe(true);
 	});
 
 	it("re-renders an open menu when the density push changes", () => {
 		openWith("comfortable");
 		showMatches.mockClear();
 		send({ type: "AUTOFILL_DENSITY", payload: { density: "compact" } });
-		expect(skinOf(showMatches.mock.calls.at(-1))?.compact).toBe(true);
+		expect(compactOf(showMatches.mock.calls.at(-1))).toBe(true);
 	});
 });
 
@@ -2518,5 +2563,728 @@ describe("content: the save card's Username frame", () => {
 		});
 		expect(handleCornerField).toHaveBeenCalledWith({ id: "abc", op: "open" });
 		expect(reply).toEqual({ ok: true, data: { value: "alice" } });
+	});
+});
+
+describe("content: icon mode marks every field with something to offer", () => {
+	const logins = [
+		{ id: "1", name: "GitHub", secondary: "alice@example.com" },
+		{ id: "2", name: "GitHub work", secondary: "alice@work.example" },
+	];
+	const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+
+	beforeEach(() => {
+		pendingQueryResponses.length = 0;
+		document.body.innerHTML = `<form>
+			<input id="user" name="username" autocomplete="username" />
+			<input id="pass" type="password" name="password" autocomplete="current-password" />
+		</form>`;
+		invalidatePageFields();
+	});
+
+	afterEach(() => {
+		// Back to the panel policy the other suites exercise.
+		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "focus" } });
+	});
+
+	/** The page's first answer, with nobody in any field. */
+	function answer(over: Record<string, unknown>): void {
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: false } });
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: true } });
+		pendingQueryResponses.pop()?.({ ok: true, data: result({ trigger: "icon", ...over }) });
+	}
+
+	it("marks the username and the password before the user is in either", () => {
+		answer({ logins });
+		expect(document.activeElement).toBe(document.body);
+		// A marked field is a combobox; the mark itself is drawn once the field has a box.
+		expect(field("user").getAttribute("aria-haspopup")).toBe("listbox");
+		expect(field("pass").getAttribute("aria-haspopup")).toBe("listbox");
+	});
+
+	it("marks nothing when the site has no logins", () => {
+		answer({ logins: [] });
+		expect(field("user").hasAttribute("aria-haspopup")).toBe(false);
+		expect(field("pass").hasAttribute("aria-haspopup")).toBe(false);
+	});
+
+	it("keeps the marks when the user clicks elsewhere on the page", () => {
+		answer({ logins });
+		field("user").focus();
+		dispatchTrustedInteraction("mousedown", document.body);
+		field("user").blur();
+		expect(field("user").getAttribute("aria-haspopup")).toBe("listbox");
+		expect(field("pass").getAttribute("aria-haspopup")).toBe("listbox");
+	});
+
+	it("drops the mark of a field whose typed filter matches nothing, and keeps the rest", () => {
+		answer({ logins });
+		const user = field("user");
+		user.focus();
+		user.value = "zzzz";
+		dispatchTrustedInteraction("input", user);
+		expect(user.hasAttribute("aria-haspopup")).toBe(false);
+		expect(field("pass").getAttribute("aria-haspopup")).toBe("listbox");
+	});
+
+	it("marks a code typed across boxes once, on its first box", () => {
+		document.body.innerHTML = `<form>${[1, 2, 3, 4, 5, 6]
+			.map(
+				(n) =>
+					`<input id="d${n}" maxlength="1" inputmode="numeric" autocomplete="one-time-code" />`,
+			)
+			.join("")}</form>`;
+		invalidatePageFields();
+		answer({ otps: [{ id: "otp", name: "GitHub", secondary: "123 456" }] });
+		expect(field("d1").getAttribute("aria-haspopup")).toBe("listbox");
+		for (const n of [2, 3, 4, 5, 6]) {
+			expect(field(`d${n}`).hasAttribute("aria-haspopup")).toBe(false);
+		}
+		// Typing in a later box does not give it a mark of its own.
+		const third = field("d3");
+		third.focus();
+		third.value = "1";
+		dispatchTrustedInteraction("input", third);
+		expect(third.hasAttribute("aria-haspopup")).toBe(false);
+	});
+
+	it("takes every mark down when the mode changes", () => {
+		answer({ logins });
+		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "shortcut" } });
+		expect(field("user").hasAttribute("aria-haspopup")).toBe(false);
+		expect(field("pass").hasAttribute("aria-haspopup")).toBe(false);
+	});
+});
+
+describe("content: the marks after an unlock", () => {
+	const logins = [{ id: "1", name: "GitHub", secondary: "alice@example.com" }];
+	const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+
+	beforeEach(() => {
+		pendingQueryResponses.length = 0;
+		document.body.innerHTML = `<form>
+			<input id="user" name="username" autocomplete="username" />
+			<input id="pass" type="password" name="password" autocomplete="current-password" />
+		</form>`;
+		invalidatePageFields();
+	});
+
+	afterEach(() => {
+		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "focus" } });
+	});
+
+	it("asks again with nobody in a field, and keeps the locked marks until the answer lands", () => {
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: false } });
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: true } });
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({ trigger: "icon", locked: true, hasPotentialMatch: true }),
+		});
+		expect(field("user").getAttribute("aria-haspopup")).toBe("listbox");
+
+		// Unlocked from the toolbar: no field is focused, no menu is open.
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		expect(pendingQueryResponses).toHaveLength(1);
+		expect(field("user").getAttribute("aria-haspopup")).toBe("listbox");
+
+		pendingQueryResponses.pop()?.({ ok: true, data: result({ trigger: "icon", logins }) });
+		expect(field("user").getAttribute("aria-haspopup")).toBe("listbox");
+		expect(field("pass").getAttribute("aria-haspopup")).toBe("listbox");
+	});
+});
+
+describe("content: marks that go when their field has nothing left to offer", () => {
+	const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+	const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+	beforeEach(() => {
+		pendingQueryResponses.length = 0;
+		showMatches.mockClear();
+	});
+
+	afterEach(() => {
+		send({ type: "AUTOFILL_TRIGGER", payload: { trigger: "focus" } });
+	});
+
+	function answer(over: Record<string, unknown>): void {
+		invalidatePageFields();
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: false } });
+		send({ type: "AUTOFILL_ENABLED", payload: { enabled: true } });
+		pendingQueryResponses.pop()?.({ ok: true, data: result({ trigger: "icon", ...over }) });
+	}
+
+	/** Alt+ArrowDown in `el`: the keyboard way into the menu in icon mode. */
+	function openMenuFrom(el: HTMLInputElement): void {
+		el.focus();
+		dispatchTrustedInteraction("keydown", el, { key: "ArrowDown", altKey: true });
+	}
+
+	// The username box is the login here, so the email box is only ever an alias box.
+	const SIGNUP_WITH_HANDLE = `<form>
+		<input id="email" type="email" name="email" />
+		<input id="handle" type="text" name="username" autocomplete="username" />
+		<input id="pass" type="password" name="password" autocomplete="new-password" />
+		<button type="submit">Create account</button>
+	</form>`;
+
+	it("opens a code's list only from the box that carries its mark", () => {
+		document.body.innerHTML = `<form>${[1, 2, 3, 4, 5, 6]
+			.map(
+				(n) =>
+					`<input id="d${n}" maxlength="1" inputmode="numeric" autocomplete="one-time-code" />`,
+			)
+			.join("")}</form>`;
+		answer({ otps: [{ id: "otp", name: "GitHub", secondary: "123 456" }] });
+		showMatches.mockClear();
+		// jsdom lays nothing out, so every box's mark zone sits just left of the origin.
+		const zone = { clientX: -10, clientY: 0 };
+
+		// Box 3 has no mark: a click at its end is the user fixing a digit.
+		dispatchTrustedInteraction("click", field("d3"), zone);
+		expect(showMatches).not.toHaveBeenCalled();
+
+		dispatchTrustedInteraction("click", field("d1"), zone);
+		expect(showMatches.mock.calls.at(-1)?.[1]).toBe(field("d1"));
+	});
+
+	it("takes an alias box's mark down once the user types their own address", () => {
+		document.body.innerHTML = SIGNUP_WITH_HANDLE;
+		answer({ aliasReady: true });
+		const email = field("email");
+		expect(email.getAttribute("aria-haspopup")).toBe("listbox");
+
+		email.focus();
+		email.value = "me@example.com";
+		dispatchTrustedInteraction("input", email);
+		expect(email.hasAttribute("aria-haspopup")).toBe(false);
+	});
+
+	it("takes the password box's mark down once the suggested password is in it", () => {
+		document.body.innerHTML = `<form>
+			<input id="email" type="email" name="email" autocomplete="email" />
+			<input id="pass" type="password" name="password" autocomplete="new-password" />
+			<button type="submit">Create account</button>
+		</form>`;
+		answer({});
+		const pass = field("pass");
+		expect(pass.getAttribute("aria-haspopup")).toBe("listbox");
+
+		openMenuFrom(pass);
+		expect(showMatches.mock.calls.at(-1)?.[1]).toBe(pass);
+		fillPasswordFields.mockImplementationOnce((...args: unknown[]) => {
+			const [fields, password] = args as [HTMLInputElement[], string];
+			for (const box of fields) box.value = password;
+			return true;
+		});
+		onSuggestedCb?.();
+		expect(pass.value).not.toBe("");
+		expect(pass.hasAttribute("aria-haspopup")).toBe(false);
+	});
+
+	it("takes the email box's mark down once the alias is in it", async () => {
+		document.body.innerHTML = SIGNUP_WITH_HANDLE;
+		answer({ aliasReady: true });
+		const email = field("email");
+		expect(email.getAttribute("aria-haspopup")).toBe("listbox");
+
+		// No logins are cached, so the menu waits for the page's answer, then opens on this box.
+		openMenuFrom(email);
+		pendingQueryResponses.pop()?.({
+			ok: true,
+			data: result({ trigger: "icon", aliasReady: true }),
+		});
+		expect(showMatches.mock.calls.at(-1)?.[1]).toBe(email);
+		expect(
+			(showMatches.mock.calls.at(-1)?.[2] as { alias?: { state: string } } | undefined)?.alias,
+		).toEqual({ state: "idle" });
+		fillTextField.mockImplementationOnce((...args: unknown[]) => {
+			const [box, value] = args as [HTMLInputElement, string];
+			box.value = value;
+			return true;
+		});
+		aliasRowCb?.();
+		await settle();
+		expect(email.value).toBe("w40myp02@anonaddy.com");
+		expect(email.hasAttribute("aria-haspopup")).toBe(false);
+	});
+});
+
+describe("content: identities", () => {
+	const CONTACT =
+		'<form><label for="n">Name</label><input id="n"><label for="e">Email</label><input id="e" type="email">' +
+		'<label for="p">Phone</label><input id="p" type="tel"></form>';
+	const JANE = { id: "id1", name: "Jane", secondary: "Jane Doe" };
+	const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+	const reply = (payload: unknown) => ({
+		ok: true,
+		data: { payload, isAuto: false, otpOnly: false, sessionGeneration: 0, pickToken: "tok" },
+	});
+	const VALUES = { name: { full: "Jane Doe" }, email: "jane@example.com" };
+
+	beforeEach(() => {
+		fillIdentity.mockClear();
+		cancelIdentityFill.mockClear();
+		safeRequest.mockClear();
+		pendingQueryResponses.length = 0;
+		pendingSelectResponses.length = 0;
+		pickerState.host = null;
+		pickerState.anchor = null;
+		document.body.innerHTML = CONTACT;
+		invalidatePageFields();
+		vi.spyOn(document, "hasFocus").mockReturnValue(true);
+	});
+
+	/** The page comes back from the back-forward cache, asks, and gets one identity. */
+	function answered(): void {
+		const show = new Event("pageshow");
+		Object.defineProperty(show, "persisted", { value: true });
+		window.dispatchEvent(show);
+		send({ type: "AUTOFILL_MATCHES", payload: result({ identities: [JANE] }) });
+		pickerState.anchor = $("n");
+	}
+
+	it("asks for identities on a page with a contact form", () => {
+		answered();
+		expect(safeRequest).toHaveBeenCalledWith(
+			expect.objectContaining({ type: "AUTOFILL_QUERY", hasIdentity: true }),
+		);
+	});
+
+	it("asks nothing on a page with only an address form until an identity has reached this device", () => {
+		document.body.innerHTML =
+			'<form><label for="n">Name</label><input id="n"><label for="a">Address</label><input id="a">' +
+			'<label for="c">City</label><input id="c"><label for="z">Postal code</label><input id="z"></form>';
+		invalidatePageFields();
+		storageChanged(SEEN, undefined);
+		try {
+			safeRequest.mockClear();
+			const show = new Event("pageshow");
+			Object.defineProperty(show, "persisted", { value: true });
+			window.dispatchEvent(show);
+			expect(safeRequest).not.toHaveBeenCalledWith(
+				expect.objectContaining({ type: "AUTOFILL_QUERY" }),
+			);
+		} finally {
+			storageChanged(SEEN, true);
+		}
+		expect(safeRequest).toHaveBeenCalledWith(
+			expect.objectContaining({ type: "AUTOFILL_QUERY", hasIdentity: true }),
+		);
+	});
+
+	it("sends exactly the section's slots and the page's languages with a pick", () => {
+		answered();
+		safeRequest.mockClear();
+		pickCb?.("id1", false);
+		expect(safeRequest).toHaveBeenCalledWith({
+			type: "AUTOFILL_SELECT",
+			payload: { entryId: "id1", slots: ["name.full", "email", "phone"], langs: expect.any(Array) },
+		});
+	});
+
+	it("refuses a malformed identity payload", () => {
+		answered();
+		pickCb?.("id1", false);
+		replySelect(reply({ kind: "identity", values: { email: 42 } }));
+		expect(fillIdentity).not.toHaveBeenCalled();
+		answered();
+		pickCb?.("id1", false);
+		replySelect(reply({ kind: "identity", values: { email: "a@b.example", shoeSize: "9" } }));
+		expect(fillIdentity).not.toHaveBeenCalled();
+	});
+
+	it("accepts a phone with the number as stored", () => {
+		answered();
+		pickCb?.("id1", false);
+		replySelect(
+			reply({
+				kind: "identity",
+				values: {
+					phone: {
+						international: ["+1 416 555 0100"],
+						national: ["416 555 0100"],
+						countryCode: ["+1", "1"],
+						typed: "416-555-0100",
+					},
+				},
+			}),
+		);
+		expect(fillIdentity).toHaveBeenCalledTimes(1);
+	});
+
+	it("hands a valid one to the writer with the anchored section, and asks again with the pick's token", () => {
+		answered();
+		dispatchTrustedInteraction("input", $("e"));
+		// Typing in an identity box opens its menu there; the person goes back to the name to pick.
+		pickerState.anchor = $("n");
+		pickCb?.("id1", false);
+		replySelect(reply({ kind: "identity", values: VALUES }));
+		expect(fillIdentity).toHaveBeenCalledTimes(1);
+		const [section, values, anchor, typed, fetchMore, requested] = fillIdentity.mock.calls[0] as [
+			{ fields: { el: Element }[] },
+			unknown,
+			Element,
+			WeakSet<Element>,
+			(slots: string[]) => Promise<unknown>,
+			string[],
+		];
+		expect(section.fields.map((f) => f.el.id)).toEqual(["n", "e", "p"]);
+		expect(requested).toEqual(["name.full", "email", "phone"]);
+		expect(values).toEqual(VALUES);
+		expect(anchor).toBe($("n"));
+		expect(typed.has($("e"))).toBe(true);
+		safeRequest.mockClear();
+		void fetchMore(["region"]);
+		expect(safeRequest).toHaveBeenCalledWith({
+			type: "AUTOFILL_SELECT",
+			payload: { entryId: "id1", slots: ["region"], langs: expect.any(Array), followUp: "tok" },
+		});
+	});
+
+	it("ends only an identity fill's second pass on a trusted key, click or input", () => {
+		endIdentityFillPass.mockClear();
+		for (const [type, target] of [
+			["keydown", $("n")],
+			["pointerdown", $("p")],
+			["input", $("e")],
+		] as const) {
+			dispatchTrustedInteraction(type, target, { key: "a" });
+			expect(endIdentityFillPass).toHaveBeenCalled();
+			endIdentityFillPass.mockClear();
+		}
+		expect(cancelIdentityFill).not.toHaveBeenCalled();
+	});
+
+	it("ends an identity fill outright on a lock or leaving the page", () => {
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: true } });
+		expect(cancelIdentityFill).toHaveBeenCalled();
+		cancelIdentityFill.mockClear();
+		window.dispatchEvent(new Event("pagehide"));
+		expect(cancelIdentityFill).toHaveBeenCalled();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+	});
+});
+
+describe("content: the identity menu, its marks and the chip", () => {
+	type Message = { message: string; placeholders?: Record<string, { content: string }> };
+	/** chrome.i18n.getMessage over the English catalog, placeholders and all. */
+	function message(key: string, subs?: string | string[]): string {
+		const entry = (en as Record<string, Message>)[key];
+		if (!entry) return key;
+		const list = subs === undefined ? [] : Array.isArray(subs) ? subs : [subs];
+		return entry.message.replace(/\$([A-Za-z_]+)\$/g, (_, name: string) =>
+			(entry.placeholders?.[name.toLowerCase()]?.content ?? "").replace(
+				/\$(\d)/g,
+				(_m, n) => list[Number(n) - 1] ?? "",
+			),
+		);
+	}
+	const i18n = (globalThis as unknown as { chrome: { i18n: { getMessage: unknown } } }).chrome.i18n;
+	const echo = i18n.getMessage;
+	const JANE = { id: "id1", name: "Jane", secondary: "Jane Doe" };
+	const ALEX = { id: "id2", name: "Alex", secondary: "alex@example.com" };
+	const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+	const field = (id: string, label: string, attrs = "") =>
+		`<label for="${id}">${label}</label><input id="${id}" ${attrs}>`;
+	const SECTION =
+		"<form>" +
+		field("f", "First name") +
+		field("l", "Last name") +
+		field("e", "Email", 'type="email"') +
+		field("p", "Phone", 'type="tel"') +
+		field("a", "Address") +
+		field("a2", "Apartment") +
+		field("c", "City") +
+		'<label for="r">Province</label><select id="r"><option value="">Province</option><option value="ON">Ontario</option></select>' +
+		field("z", "Postal code") +
+		'<label for="co">Country</label><select id="co"><option value="CA">Canada</option></select></form>';
+
+	/** The page asks (as it does coming back from the back-forward cache) and gets `over`. */
+	function answer(over: Record<string, unknown>): void {
+		const show = new Event("pageshow");
+		Object.defineProperty(show, "persisted", { value: true });
+		window.dispatchEvent(show);
+		send({ type: "AUTOFILL_MATCHES", payload: result(over) });
+	}
+	const badge = (el: HTMLInputElement) =>
+		__shadowRootForTest(el)?.querySelector(".count")?.getAttribute("data-tp-text");
+
+	beforeEach(() => {
+		i18n.getMessage = message;
+		document.documentElement.lang = "en-GB";
+		showMatches.mockClear();
+		showLocked.mockClear();
+		fillIdentity.mockClear();
+		safeRequest.mockClear();
+		pendingQueryResponses.length = 0;
+		pendingSelectResponses.length = 0;
+		pickerState.host = null;
+		pickerState.anchor = null;
+		document.body.innerHTML = SECTION;
+		invalidatePageFields();
+		vi.spyOn(document, "hasFocus").mockReturnValue(true);
+	});
+	afterEach(() => {
+		i18n.getMessage = echo;
+		document.documentElement.lang = "";
+		affordance.clear();
+	});
+
+	it("marks a section once, on its first box, and the box in focus, with the identity count", () => {
+		for (const el of document.querySelectorAll("input, select")) {
+			el.getBoundingClientRect = () =>
+				({
+					x: 10,
+					y: 10,
+					left: 10,
+					top: 10,
+					width: 200,
+					height: 32,
+					right: 210,
+					bottom: 42,
+					toJSON: () => ({}),
+				}) as DOMRect;
+		}
+		$("c").focus();
+		answer({ identities: [JANE, ALEX], trigger: "icon" });
+		expect(
+			["f", "l", "e", "p", "a", "a2", "c", "z"].filter((id) => affordance.hasMark($(id))),
+		).toEqual(["f", "c"]);
+		expect(badge($("f"))).toBe("2");
+	});
+
+	it("draws no mark and opens no menu for someone with no identities", () => {
+		$("f").focus();
+		answer({ identities: [], trigger: "icon" });
+		expect(affordance.hasMark($("f"))).toBe(false);
+		answer({ identities: [], trigger: "focus" });
+		dispatchTrustedInteraction("focusin", $("f"));
+		expect(showMatches).not.toHaveBeenCalled();
+	});
+
+	it("ends the menu with what a pick will send", () => {
+		document.body.innerHTML =
+			"<form>" +
+			field("n", "Name") +
+			field("e", "Email", 'type="email"') +
+			field("p", "Phone", 'type="tel"') +
+			field("a", "Address") +
+			field("c", "City") +
+			field("z", "Postal code") +
+			"</form>";
+		invalidatePageFields();
+		$("n").focus();
+		answer({ identities: [JANE], trigger: "focus" });
+		dispatchTrustedInteraction("focusin", $("n"));
+		expect(showMatches).toHaveBeenLastCalledWith(
+			[JANE],
+			$("n"),
+			expect.objectContaining({ fills: "Fills name, email, phone and address" }),
+		);
+	});
+
+	it("doesn't open again on a section a pick filled", async () => {
+		$("f").focus();
+		answer({ identities: [JANE], trigger: "focus" });
+		dispatchTrustedInteraction("focusin", $("f"));
+		pickerState.anchor = $("f");
+		pickCb?.("id1", false);
+		replySelect({
+			ok: true,
+			data: {
+				payload: { kind: "identity", values: { email: "jane@example.com" } },
+				isAuto: false,
+				otpOnly: false,
+				sessionGeneration: 0,
+			},
+		});
+		await vi.waitFor(() => expect(fillIdentity).toHaveBeenCalled());
+		showMatches.mockClear();
+		$("e").focus();
+		dispatchTrustedInteraction("focusin", $("e"));
+		expect(showMatches).not.toHaveBeenCalled();
+	});
+
+	it("opens the menu on the fill shortcut and writes nothing, even with one identity and a carry", async () => {
+		$("f").focus();
+		answer({ identities: [JANE], carriedIdentityId: "id1", trigger: "icon" });
+		showMatches.mockClear();
+		safeRequest.mockClear();
+		send({ type: "AUTOFILL_SHORTCUT" });
+		await vi.waitFor(() =>
+			expect(showMatches).toHaveBeenCalledWith([JANE], $("f"), expect.anything()),
+		);
+		expect(safeRequest).not.toHaveBeenCalledWith(
+			expect.objectContaining({ type: "AUTOFILL_SELECT" }),
+		);
+	});
+
+	it("draws nothing on an identity field while locked, and keeps a login field's locked row", () => {
+		document.body.insertAdjacentHTML(
+			"afterbegin",
+			'<form><input id="user" type="email" name="email" autocomplete="username"><input id="pass" type="password" name="password"></form>',
+		);
+		invalidatePageFields();
+		$("f").focus();
+		answer({ locked: true, hasPotentialMatch: true, trigger: "icon" });
+		expect(affordance.hasMark($("f"))).toBe(false);
+		expect(affordance.hasMark($("pass"))).toBe(true);
+		answer({ locked: true, hasPotentialMatch: true, trigger: "focus" });
+		dispatchTrustedInteraction("focusin", $("f"));
+		expect(showLocked).not.toHaveBeenCalled();
+		$("pass").focus();
+		dispatchTrustedInteraction("focusin", $("pass"));
+		expect(showLocked).toHaveBeenCalled();
+	});
+
+	const SIGNUP =
+		"<form>" +
+		field("sf", "First name", 'autocomplete="given-name"') +
+		field("sl", "Last name", 'autocomplete="family-name"') +
+		field("se", "Email", 'type="email" autocomplete="email"') +
+		field("sp", "Password", 'type="password" autocomplete="new-password"') +
+		field("sp2", "Confirm password", 'type="password" autocomplete="new-password"') +
+		"</form>";
+	function signUp(): void {
+		document.body.innerHTML = SIGNUP;
+		for (const el of document.querySelectorAll("input")) {
+			el.getBoundingClientRect = () =>
+				({
+					x: 10,
+					y: 10,
+					left: 10,
+					top: 10,
+					width: 200,
+					height: 32,
+					right: 210,
+					bottom: 42,
+					toJSON: () => ({}),
+				}) as DOMRect;
+		}
+		invalidatePageFields();
+	}
+
+	it("offers identities on a sign-up's name, and on its email box with the alias row after them", () => {
+		signUp();
+		$("sf").focus();
+		answer({ identities: [JANE], trigger: "focus", aliasReady: true });
+		dispatchTrustedInteraction("focusin", $("sf"));
+		expect(showMatches).toHaveBeenLastCalledWith(
+			[JANE],
+			$("sf"),
+			expect.objectContaining({ fills: "Fills name and email" }),
+		);
+		$("se").focus();
+		dispatchTrustedInteraction("focusin", $("se"));
+		expect(showMatches).toHaveBeenLastCalledWith(
+			[JANE],
+			$("se"),
+			expect.objectContaining({ alias: { state: "idle" } }),
+		);
+	});
+
+	it("fills a sign-up's name and email, and never a password box", () => {
+		signUp();
+		$("sf").focus();
+		answer({ identities: [JANE], trigger: "focus" });
+		pickerState.anchor = $("sf");
+		pickCb?.("id1", false);
+		replySelect({
+			ok: true,
+			data: {
+				payload: { kind: "identity", values: { email: "jane@example.com" } },
+				isAuto: false,
+				otpOnly: false,
+				sessionGeneration: 0,
+			},
+		});
+		const [section] = fillIdentity.mock.calls.at(-1) as [{ fields: { el: Element }[] }];
+		expect(section.fields.map((f) => f.el.id)).toEqual(["sf", "sl", "se"]);
+	});
+
+	/** Pick Jane from the first name box, with every box laid out. */
+	function pickJane(): void {
+		for (const el of document.querySelectorAll("input, select")) {
+			el.getBoundingClientRect = () =>
+				({
+					x: 10,
+					y: 10,
+					left: 10,
+					top: 10,
+					width: 200,
+					height: 32,
+					right: 210,
+					bottom: 42,
+					toJSON: () => ({}),
+				}) as DOMRect;
+		}
+		$("f").focus();
+		answer({ identities: [JANE], trigger: "focus" });
+		pickerState.anchor = $("f");
+		pickCb?.("id1", false);
+		replySelect({
+			ok: true,
+			data: {
+				payload: { kind: "identity", values: { email: "jane@example.com" } },
+				isAuto: false,
+				otpOnly: false,
+				sessionGeneration: 0,
+			},
+		});
+	}
+	const chipDetail = () =>
+		__shadowRootForTest($("f"))?.querySelector(".pick-detail")?.getAttribute("data-tp-text");
+
+	it("says nothing on the chip about a fill that was cancelled", async () => {
+		fillIdentity.mockResolvedValueOnce({ written: 6, notFilled: ["region"], cancelled: true });
+		pickJane();
+		await vi.waitFor(() => expect(fillIdentity).toHaveBeenCalled());
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(chipDetail() ?? "").toBe("");
+	});
+
+	it("shortens a long label on the chip", async () => {
+		document.querySelector('label[for="r"]')!.textContent =
+			"Province, state, region or territory of residence";
+		invalidatePageFields();
+		fillIdentity.mockResolvedValueOnce({ written: 6, notFilled: ["region"], cancelled: false });
+		pickJane();
+		await vi.waitFor(() => expect(chipDetail()).toBe("Province, state, region or… not filled"));
+	});
+
+	it("says on the chip what a pick couldn't fill", async () => {
+		fillIdentity.mockResolvedValueOnce({ written: 6, notFilled: ["region"], cancelled: false });
+		for (const el of document.querySelectorAll("input, select")) {
+			el.getBoundingClientRect = () =>
+				({
+					x: 10,
+					y: 10,
+					left: 10,
+					top: 10,
+					width: 200,
+					height: 32,
+					right: 210,
+					bottom: 42,
+					toJSON: () => ({}),
+				}) as DOMRect;
+		}
+		$("f").focus();
+		answer({ identities: [JANE], trigger: "focus" });
+		pickerState.anchor = $("f");
+		pickCb?.("id1", false);
+		replySelect({
+			ok: true,
+			data: {
+				payload: { kind: "identity", values: { email: "jane@example.com" } },
+				isAuto: false,
+				otpOnly: false,
+				sessionGeneration: 0,
+			},
+		});
+		await vi.waitFor(() =>
+			expect(
+				__shadowRootForTest($("f"))?.querySelector(".pick-detail")?.getAttribute("data-tp-text"),
+			).toBe("Province not filled"),
+		);
 	});
 });
